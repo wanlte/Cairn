@@ -1,43 +1,24 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import {
-  ArrowLeft,
-  ArrowRight,
-  BarChart3,
-  BookOpen,
-  Check,
-  CheckCircle2,
-  Download,
-  FileText,
-  Lightbulb,
-  ListChecks,
-  LoaderCircle,
-  RotateCcw,
-  Sparkles,
-  Trash2,
-} from 'lucide-vue-next'
+import { ArrowLeft, ArrowRight, BarChart3, BookOpen, Download, FileText, LoaderCircle, Trash2 } from 'lucide-vue-next'
 import { reviewApi } from '../api/client'
+import { renderInteractiveReportHtml } from '../reports/interactiveReportHtml'
+import { toStoryPayload } from '../reports/storyModel'
 import { workspace } from '../stores/workspace'
 import DeleteConfirmDialog from '../components/DeleteConfirmDialog.vue'
-import JudgmentCard from '../components/JudgmentCard.vue'
-import type { ActionItemRecord, ReviewItem, ReviewReport } from '../types'
-import {
-  actionStatusTone,
-  friendlyActionStatus,
-  friendlyDate,
-  friendlyError,
-  friendlyReportStatus,
-} from '../utils/friendly'
-import {
-  comparisonText,
-  distributionBars,
-  overviewOf,
-  reportStats,
-  sectionItems,
-  text,
-  trendSeries,
-} from '../utils/review'
+import InteractiveReportView from '../components/InteractiveReportView.vue'
+import type { ReviewItem, ReviewReport } from '../types'
+import { friendlyDate, friendlyError, friendlyReportStatus } from '../utils/friendly'
+import { comparisonText, sectionItems, trendSeries } from '../utils/review'
+
+type ActionStatus = 'VERIFIED' | 'PENDING'
+
+interface ActionToggle {
+  actionId: number
+  reportId: number
+  status: ActionStatus
+}
 
 const route = useRoute()
 const router = useRouter()
@@ -47,7 +28,6 @@ const current = ref<ReviewReport | null>(null)
 const loading = ref(false)
 const error = ref('')
 const busyId = ref<number | null>(null)
-const noteDrafts = ref<Record<number, string>>({})
 const deleteTarget = ref<ReviewReport | null>(null)
 const deleting = ref(false)
 
@@ -57,15 +37,10 @@ const reportId = computed(() => {
   return Number.isFinite(id) && id > 0 ? id : null
 })
 
-const stats = computed(() => reportStats(current.value))
-const overview = computed(() => overviewOf(current.value))
-const comparison = computed(() => comparisonText(current.value))
-const keyEvents = computed(() => sectionItems(current.value, 'key_event'))
-const judgments = computed(() => sectionItems(current.value, 'judgment'))
-const changes = computed(() => sectionItems(current.value, 'cognitive_change'))
-const actions = computed(() => current.value?.action_items || [])
-const domainBars = computed(() => distributionBars(overview.value.domain_distribution, 'domain'))
-const topicBars = computed(() => distributionBars(overview.value.investment_distribution, 'topic'))
+const preview = ref<{ postActionState: (value: ActionToggle) => void } | null>(null)
+const storyPayload = computed(() =>
+  toStoryPayload(reports.value, current.value?.id ?? reportId.value, 'app'),
+)
 const trend = computed(() => trendSeries(reports.value))
 const trendChart = computed(() => {
   const points = trend.value
@@ -78,9 +53,6 @@ const trendChart = computed(() => {
   }))
   return { max, dots, line: dots.map((dot) => `${dot.x},${dot.y}`).join(' ') }
 })
-const actionProgress = computed(() =>
-  stats.value.actions ? Math.round((stats.value.verified / stats.value.actions) * 100) : 0,
-)
 
 async function load(): Promise<void> {
   loading.value = true
@@ -132,22 +104,37 @@ function goBack(): void {
   router.push({ name: 'reports' })
 }
 
-async function updateAction(item: ActionItemRecord, kind: 'verify' | 'reopen'): Promise<void> {
+async function applyActionToggle(value: ActionToggle): Promise<void> {
   if (busyId.value !== null) return
-  busyId.value = item.id
+  busyId.value = value.actionId
   error.value = ''
-  try {
-    const note = noteDrafts.value[item.id]?.trim() || undefined
-    const updated =
-      kind === 'verify'
-        ? await reviewApi.verifyAction(item.id, note)
-        : await reviewApi.reopenAction(item.id, note)
-    Object.assign(item, updated)
-  } catch (err) {
+  const request =
+    value.status === 'VERIFIED'
+      ? reviewApi.verifyAction(value.actionId)
+      : reviewApi.reopenAction(value.actionId)
+  const updated = await request.catch((err: unknown) => {
     error.value = friendlyError(err)
-  } finally {
-    busyId.value = null
+    console.error(err)
+    return null
+  })
+  busyId.value = null
+  if (!updated) {
+    preview.value?.postActionState({
+      actionId: value.actionId,
+      reportId: value.reportId,
+      status: value.status === 'VERIFIED' ? 'PENDING' : 'VERIFIED',
+    })
+    return
   }
+  const action = reports.value
+    .flatMap((report) => report.action_items)
+    .find((item) => item.id === value.actionId)
+  if (action) Object.assign(action, updated)
+  preview.value?.postActionState({
+    actionId: value.actionId,
+    reportId: value.reportId,
+    status: updated.status === 'VERIFIED' ? 'VERIFIED' : 'PENDING',
+  })
 }
 
 async function giveFeedback(item: ReviewItem, decision: 'AGREE' | 'DISAGREE'): Promise<void> {
@@ -164,19 +151,17 @@ async function giveFeedback(item: ReviewItem, decision: 'AGREE' | 'DISAGREE'): P
   }
 }
 
-async function exportReport(): Promise<void> {
+function exportReport(): void {
   if (!current.value) return
-  try {
-    const markdown = await reviewApi.exportText(current.value.id)
-    const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' })
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(blob)
-    link.download = `我的复盘记录-${current.value.created_at.slice(0, 10)}.md`
-    link.click()
-    URL.revokeObjectURL(link.href)
-  } catch (err) {
-    error.value = friendlyError(err)
-  }
+  const html = renderInteractiveReportHtml(
+    toStoryPayload(reports.value, current.value.id, 'export'),
+  )
+  const blob = new Blob([html], { type: 'text/html;charset=utf-8' })
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(blob)
+  link.download = `Cairn成长复盘-${current.value.created_at.slice(0, 10)}.html`
+  link.click()
+  URL.revokeObjectURL(link.href)
 }
 </script>
 
@@ -283,211 +268,14 @@ async function exportReport(): Promise<void> {
       </template>
 
       <template v-else-if="current">
-        <div class="mb-5 flex flex-wrap gap-2">
-          <a href="#section-overview" class="rounded-full bg-white/80 px-3.5 py-1.5 text-[12px] font-medium text-[#5b6478] shadow-sm hover:text-brand">数据概览</a>
-          <a href="#section-events" class="rounded-full bg-white/80 px-3.5 py-1.5 text-[12px] font-medium text-[#5b6478] shadow-sm hover:text-brand">关键事件与判断</a>
-          <a href="#section-changes" class="rounded-full bg-white/80 px-3.5 py-1.5 text-[12px] font-medium text-[#5b6478] shadow-sm hover:text-brand">想法的变化</a>
-          <a href="#section-actions" class="rounded-full bg-white/80 px-3.5 py-1.5 text-[12px] font-medium text-[#5b6478] shadow-sm hover:text-brand">行动跟踪</a>
-        </div>
-
         <p v-if="current.status !== 'DONE'" class="mb-4 rounded-[14px] border border-[#b45309]/20 bg-[#fff9ee] px-4 py-3 text-[13px] leading-relaxed text-[#7a4a12]">
-          这次复盘没能完整生成，下面只保留已经记下来的部分。可以回到对话页换个模型再试一次。
+          这次复盘没能完整生成，互动版会按已经记录下来的内容展示。可以回到对话页换个模型再试一次。
         </p>
-
-        <div class="space-y-4">
-          <section id="section-overview" class="scroll-mt-24 rounded-[20px] border border-white/80 bg-white/85 p-6 shadow-soft backdrop-blur-sm">
-            <div class="mb-5">
-              <h2 class="text-[17px] font-semibold text-ink">这一段做了什么</h2>
-              <p class="mt-1 text-[12px] text-[#9aa2b4]">先看全貌，再看细节</p>
-            </div>
-            <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-              <div class="rounded-[14px] bg-[#f8fafc] px-4 py-3.5">
-                <p class="text-[24px] font-semibold text-brand">{{ stats.dialogueCount }}</p>
-                <p class="mt-1 text-[11px] text-[#8b93a7]">回看的对话</p>
-              </div>
-              <div class="rounded-[14px] bg-[#f8fafc] px-4 py-3.5">
-                <p class="text-[24px] font-semibold text-brand">{{ stats.keyEvents }}</p>
-                <p class="mt-1 text-[11px] text-[#8b93a7]">值得回看的事</p>
-              </div>
-              <div class="rounded-[14px] bg-[#f8fafc] px-4 py-3.5">
-                <p class="text-[24px] font-semibold text-brand">{{ stats.judgments }}</p>
-                <p class="mt-1 text-[11px] text-[#8b93a7]">判断复盘</p>
-              </div>
-              <div class="rounded-[14px] bg-[#f8fafc] px-4 py-3.5">
-                <p class="text-[24px] font-semibold text-brand">{{ stats.changes }}</p>
-                <p class="mt-1 text-[11px] text-[#8b93a7]">想法的变化</p>
-              </div>
-            </div>
-
-            <p v-if="comparison" class="mt-4 flex items-start gap-2 rounded-[14px] bg-brand/5 px-4 py-3 text-[13px] leading-relaxed text-[#434c60]">
-              <Sparkles :size="15" class="mt-0.5 shrink-0 text-brand" /> {{ comparison }}
-            </p>
-            <p v-else class="mt-4 rounded-[14px] bg-[#f8fafc] px-4 py-3 text-[13px] text-[#8b93a7]">这次还没有可比的上一段记录，多记几次就能看出变化。</p>
-
-            <div v-if="domainBars.length || topicBars.length" class="mt-5 grid gap-5 sm:grid-cols-2">
-              <div v-if="domainBars.length">
-                <p class="mb-3 text-[12px] font-semibold text-[#5b6478]">讨论集中在哪些方向</p>
-                <div class="space-y-2.5">
-                  <div v-for="(bar, index) in domainBars" :key="`domain-${index}`" class="flex items-center gap-2.5">
-                    <span class="w-20 shrink-0 truncate text-[12px] text-[#5b6478]">{{ bar.label }}</span>
-                    <div class="progress flex-1"><div :style="{ width: `${bar.percent}%` }"></div></div>
-                    <span class="w-9 shrink-0 text-right text-[11px] text-[#9aa2b4]">{{ bar.count }} 段</span>
-                  </div>
-                </div>
-              </div>
-              <div v-if="topicBars.length">
-                <p class="mb-3 text-[12px] font-semibold text-[#5b6478]">精力花在了哪些事上</p>
-                <div class="space-y-2.5">
-                  <div v-for="(bar, index) in topicBars" :key="`topic-${index}`" class="flex items-center gap-2.5">
-                    <span class="w-20 shrink-0 truncate text-[12px] text-[#5b6478]">{{ bar.label }}</span>
-                    <div class="progress flex-1"><div :style="{ width: `${bar.percent}%` }"></div></div>
-                    <span class="w-9 shrink-0 text-right text-[11px] text-[#9aa2b4]">{{ bar.count }} 次</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div v-if="trend.length > 1" class="mt-6 border-t border-[#eef0f6] pt-5">
-              <div class="mb-2 flex items-center gap-2">
-                <BarChart3 :size="15" class="text-brand" />
-                <p class="text-[12px] font-semibold text-[#5b6478]">回看对话数的趋势</p>
-              </div>
-              <svg viewBox="0 0 300 80" class="h-20 w-full" preserveAspectRatio="none">
-                <line x1="20" y1="70" x2="280" y2="70" stroke="#e4e8f0" stroke-width="1" />
-                <polyline :points="trendChart.line" fill="none" stroke="#4f46e5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
-                <circle v-for="(dot, index) in trendChart.dots" :key="index" :cx="dot.x" :cy="dot.y" r="3.5" fill="#14b8a6" />
-              </svg>
-              <div class="flex justify-between text-[11px] text-[#9aa2b4]">
-                <span>{{ trend[0].label }}</span>
-                <span>{{ trend[trend.length - 1].label }}</span>
-              </div>
-            </div>
-          </section>
-
-          <section id="section-events" class="scroll-mt-24 rounded-[20px] border border-white/80 bg-white/85 p-6 shadow-soft backdrop-blur-sm">
-            <div class="mb-5">
-              <h2 class="text-[17px] font-semibold text-ink">值得回看的几件事</h2>
-              <p class="mt-1 text-[12px] text-[#9aa2b4]">当时怎么想、后来怎么样，都摆在一起看</p>
-            </div>
-
-            <div v-if="keyEvents.length" class="space-y-3">
-              <article v-for="(item, index) in keyEvents" :key="item.id" class="rounded-[15px] border border-[#eef0f6] bg-[#fcfdff] p-4">
-                <p class="mb-3 flex items-start gap-2 text-[14px] font-semibold leading-relaxed text-ink">
-                  <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand/10 text-[11px] text-brand">{{ index + 1 }}</span>
-                  {{ text(item.payload, 'background') }}
-                </p>
-                <div class="grid gap-2 sm:grid-cols-2">
-                  <div v-if="text(item.payload, 'my_judgment')" class="rounded-[12px] bg-white px-3 py-2.5">
-                    <p class="mb-1 text-[11px] font-semibold text-[#9aa2b4]">当时的判断</p>
-                    <p class="text-[13px] leading-relaxed text-[#434c60]">{{ text(item.payload, 'my_judgment') }}</p>
-                  </div>
-                  <div v-if="text(item.payload, 'actual_outcome')" class="rounded-[12px] bg-white px-3 py-2.5">
-                    <p class="mb-1 text-[11px] font-semibold text-[#9aa2b4]">后来怎么样</p>
-                    <p class="text-[13px] leading-relaxed text-[#434c60]">{{ text(item.payload, 'actual_outcome') }}</p>
-                  </div>
-                </div>
-              </article>
-            </div>
-            <p v-else class="empty">这次没有特别标出来的事件。</p>
-
-            <div class="mt-7">
-              <h3 class="mb-1 text-[15px] font-semibold text-ink">判断与原因</h3>
-              <p class="mb-4 text-[12px] text-[#9aa2b4]">这些判断准不准，你可以直接标一下</p>
-              <div v-if="judgments.length" class="space-y-2.5">
-                <JudgmentCard
-                  v-for="item in judgments"
-                  :key="item.id"
-                  :item="item"
-                  :busy="busyId !== null"
-                  @feedback="(decision) => giveFeedback(item, decision)"
-                />
-              </div>
-              <p v-else class="empty">这次没有需要复核的判断。</p>
-            </div>
-          </section>
-
-          <section id="section-changes" class="scroll-mt-24 rounded-[20px] border border-white/80 bg-white/85 p-6 shadow-soft backdrop-blur-sm">
-            <div class="mb-5">
-              <h2 class="text-[17px] font-semibold text-ink">想法的转变</h2>
-              <p class="mt-1 text-[12px] text-[#9aa2b4]">比学会一件具体的事更值得记下来的，是看法变了</p>
-            </div>
-            <div v-if="changes.length" class="space-y-3">
-              <div class="mb-1 flex items-start gap-2 rounded-[14px] bg-[#f0fbf8] px-4 py-3 text-[13px] leading-relaxed text-[#0f766e]">
-                <Lightbulb :size="15" class="mt-0.5 shrink-0" />
-                这段时间有 {{ changes.length }} 处想法调整，回看时可以先从这几条开始。
-              </div>
-              <article v-for="item in changes" :key="item.id" class="grid gap-3 rounded-[15px] border border-[#eef0f6] p-4 sm:grid-cols-[1fr_auto_1fr] sm:items-center">
-                <div class="rounded-[12px] bg-[#f8fafc] px-3.5 py-3">
-                  <p class="mb-1 text-[11px] font-semibold text-[#9aa2b4]">以前这么想</p>
-                  <p class="text-[13px] leading-relaxed text-[#5b6478]">{{ text(item.payload, 'old_belief') }}</p>
-                </div>
-                <ArrowRight :size="18" class="mx-auto rotate-90 text-brand sm:rotate-0" />
-                <div class="rounded-[12px] bg-brand/5 px-3.5 py-3">
-                  <p class="mb-1 text-[11px] font-semibold text-brand">现在更倾向</p>
-                  <p class="text-[13px] leading-relaxed text-[#434c60]">{{ text(item.payload, 'new_belief') }}</p>
-                </div>
-              </article>
-            </div>
-            <p v-else class="empty">这次没有记录到明显的想法变化，继续积累几次会更清楚。</p>
-          </section>
-
-          <section id="section-actions" class="scroll-mt-24 rounded-[20px] border border-white/80 bg-white/85 p-6 shadow-soft backdrop-blur-sm">
-            <div class="mb-5 flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <h2 class="text-[17px] font-semibold text-ink">接下来做什么</h2>
-                <p class="mt-1 text-[12px] text-[#9aa2b4]">每条都写清了「怎么算做到」，做到了就打个勾</p>
-              </div>
-              <span class="text-[12px] font-medium text-[#0f766e]">已完成 {{ stats.verified }} / {{ stats.actions }}</span>
-            </div>
-            <div v-if="stats.actions" class="progress mb-5"><div :style="{ width: `${actionProgress}%` }"></div></div>
-
-            <div v-if="actions.length" class="space-y-3">
-              <article v-for="item in actions" :key="item.id" class="rounded-[15px] border border-[#eef0f6] bg-[#fcfdff] p-4">
-                <div class="flex flex-wrap items-start justify-between gap-2">
-                  <p class="flex items-start gap-2 text-[14px] font-medium leading-relaxed text-ink">
-                    <CheckCircle2 v-if="item.status === 'VERIFIED'" :size="16" class="mt-0.5 shrink-0 text-[#0f766e]" />
-                    <ListChecks v-else :size="16" class="mt-0.5 shrink-0 text-brand" />
-                    {{ item.content }}
-                  </p>
-                  <span class="rounded-full px-2.5 py-1 text-[11px] font-semibold" :class="actionStatusTone(item.status)">
-                    {{ friendlyActionStatus(item.status) }}
-                  </span>
-                </div>
-                <p v-if="item.verification" class="mt-2.5 rounded-[12px] bg-[#f8fafc] px-3 py-2.5 text-[12px] leading-relaxed text-[#5b6478]">
-                  怎么算做到：{{ item.verification }}
-                </p>
-                <p v-if="item.verification_note" class="mt-2 text-[12px] text-[#8b93a7]">我的记录：{{ item.verification_note }}</p>
-                <div class="mt-3 flex flex-wrap items-center gap-2">
-                  <input
-                    v-model="noteDrafts[item.id]"
-                    class="min-w-[180px] flex-1 !w-auto text-[12px]"
-                    placeholder="写一句验证记录（可留空）"
-                    :disabled="busyId !== null"
-                  />
-                  <button
-                    v-if="item.status !== 'VERIFIED'"
-                    type="button"
-                    class="btn small"
-                    :disabled="busyId !== null"
-                    @click="updateAction(item, 'verify')"
-                  >
-                    <Check :size="13" class="mr-1 inline" /> 已经做到
-                  </button>
-                  <button
-                    v-else
-                    type="button"
-                    class="btn ghost small"
-                    :disabled="busyId !== null"
-                    @click="updateAction(item, 'reopen')"
-                  >
-                    <RotateCcw :size="13" class="mr-1 inline" /> 重新打开
-                  </button>
-                </div>
-              </article>
-            </div>
-            <p v-else class="empty">这次没有定下行动项。</p>
-          </section>
-        </div>
+        <InteractiveReportView
+          ref="preview"
+          :payload="storyPayload"
+          @action-toggle="applyActionToggle"
+        />
       </template>
 
       <div v-else class="rounded-[20px] border border-dashed border-[#dfe3ee] bg-white/70 px-6 py-16 text-center shadow-soft">

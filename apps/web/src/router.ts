@@ -11,6 +11,7 @@ export const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: '/login', name: 'login', component: LoginView },
+    { path: '/intro', name: 'intro', component: () => import('./views/IntroView.vue') },
     { path: '/', name: 'home', component: HomeView, meta: { requiresAuth: true } },
     { path: '/profile', name: 'profile', component: ProfileView, meta: { requiresAuth: true } },
     { path: '/reports', name: 'reports', component: ReviewReportView, meta: { requiresAuth: true } },

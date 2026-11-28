@@ -31,11 +31,17 @@ scripts/gateway_demo.py
 .zcode/
 .playwright-cli/
 
+# 简历草稿与求职材料（含个人信息，不入库）
+resume-output/
+
 # 本地运行日志
 backend.log
 backend.err
 web.log
 web.err
+
+# 本地测试账号临时凭据
+.local_test_credentials
 
 # 真实评测语料、标注与运行结果（含真实对话，不入库）
 eval/labels/human/
@@ -45,3 +51,10 @@ eval/build_human_labels.py
 eval/extract_real_candidates.py
 eval/run_real_evaluation.py
 eval/resume_real_evaluation.py
+
+# 本地面试准备与项目梳理文档（含个人求职信息，不入库）
+/Cairn_目录功能介绍.md
+/Cairn_面试题速查总表.md
+/Cairn_新手面试题库.md
+callflow_report.html
+scenario_flows.html

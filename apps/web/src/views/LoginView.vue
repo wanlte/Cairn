@@ -58,6 +58,9 @@ async function submit(): Promise<void> {
 
     <div class="tip" style="margin-top: 20px">
       {{ mode === 'register' ? '设一个至少 8 位的密码，注册好就直接进来。' : '还没有账号？点上面的「注册」，填邮箱和密码就能建好。' }}
+      <button type="button" class="mt-2 text-[12px] font-semibold text-brand hover:underline" @click="router.push({ name: 'intro' })">
+        先了解 Cairn 能做什么 →
+      </button>
     </div>
   </div>
 </template>

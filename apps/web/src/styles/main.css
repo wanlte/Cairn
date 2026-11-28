@@ -154,6 +154,29 @@ a { color: inherit; text-decoration: none; }
   .typing-cursor { animation: none; }
 }
 
+.intro-ripple-host { position: relative; isolation: isolate; }
+.intro-ripple-dot {
+  position: absolute;
+  z-index: -1;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .55);
+  pointer-events: none;
+  transform: scale(0);
+  animation: intro-ripple .68s ease-out forwards;
+}
+.intro-reveal { opacity: 0; transform: translateY(16px); transition: opacity .6s ease, transform .6s ease; }
+.intro-reveal.is-visible { opacity: 1; transform: none; }
+.intro-hero-card { transform: translate3d(var(--intro-px, 0), var(--intro-py, 0), 0); transition: transform .18s ease-out; }
+@keyframes intro-ripple {
+  to { transform: scale(1); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro-reveal { opacity: 1; transform: none; transition: none; }
+  .intro-ripple-dot { display: none; }
+  .intro-hero-card { transform: none; transition: none; }
+}
+
 @media (max-width: 980px) {
   .grid.two, .grid.three { grid-template-columns: 1fr; }
 }

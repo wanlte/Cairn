@@ -11,6 +11,7 @@ const router = useRouter()
 const modelOpen = ref(false)
 
 const onHome = computed(() => route.name === 'home')
+const onIntro = computed(() => route.name === 'intro')
 const onData = computed(() => route.name === 'data')
 const onLab = computed(() => route.name === 'lab')
 const onMetrics = computed(() => route.name === 'metrics')
@@ -21,7 +22,7 @@ const modelSummary = computed(() => {
   return `${model.providerLabel} · ${mode}`
 })
 
-function go(name: 'home' | 'profile' | 'reports' | 'data' | 'lab' | 'metrics'): void {
+function go(name: 'home' | 'profile' | 'reports' | 'data' | 'lab' | 'metrics' | 'intro'): void {
   router.push({ name })
 }
 
@@ -33,7 +34,10 @@ function logout(): void {
 </script>
 
 <template>
-  <div v-if="route.name === 'login'" class="login-shell">
+  <div v-if="route.name === 'intro'">
+    <router-view />
+  </div>
+  <div v-else-if="route.name === 'login'" class="login-shell">
     <router-view />
   </div>
   <div v-else class="min-h-screen bg-canvas">
@@ -94,6 +98,14 @@ function logout(): void {
             @click="go('reports')"
           >
             报告
+          </button>
+          <button
+            type="button"
+            class="rounded-full px-5 py-1.5 text-[13px] font-semibold transition-all duration-200"
+            :class="onIntro ? 'bg-white text-brand shadow-sm' : 'text-[#7a839a] hover:text-ink'"
+            @click="go('intro')"
+          >
+            介绍
           </button>
         </nav>
 
