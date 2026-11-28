@@ -35,6 +35,9 @@ async function submit(): Promise<void> {
   <div class="login-card">
     <h1>{{ mode === 'register' ? '创建你的账号' : '欢迎回来' }}</h1>
     <p>把散落在各平台的对话，变成看得见的成长记录。</p>
+    <button type="button" class="btn soft" style="width: 100%; margin-top: 14px" @click="router.push({ name: 'intro' })">
+      先看看 Cairn 能做什么 →
+    </button>
 
     <div class="auth-tabs">
       <button type="button" :class="{ active: mode === 'login' }" @click="switchMode('login')">登录</button>
@@ -58,9 +61,6 @@ async function submit(): Promise<void> {
 
     <div class="tip" style="margin-top: 20px">
       {{ mode === 'register' ? '设一个至少 8 位的密码，注册好就直接进来。' : '还没有账号？点上面的「注册」，填邮箱和密码就能建好。' }}
-      <button type="button" class="mt-2 text-[12px] font-semibold text-brand hover:underline" @click="router.push({ name: 'intro' })">
-        先了解 Cairn 能做什么 →
-      </button>
     </div>
   </div>
 </template>

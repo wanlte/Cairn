@@ -95,6 +95,11 @@ function createRipple(event: MouseEvent): void {
   rippleTimers.push(timer)
 }
 
+function onCta(event: MouseEvent): void {
+  createRipple(event)
+  go(ctaTarget.value)
+}
+
 function animateCount(value: number): void {
   cancelAnimationFrame(countFrame)
   const from = displayValue.value
@@ -163,7 +168,7 @@ onBeforeUnmount(() => {
           <a href="#numbers" class="transition-colors hover:text-brand">数字亮点</a>
           <a href="#journey" class="transition-colors hover:text-brand">体验路径</a>
         </nav>
-        <button type="button" class="intro-ripple-host inline-flex items-center gap-1.5 overflow-hidden rounded-full bg-brand px-4 py-2 text-[13px] font-semibold text-white shadow-glow transition-transform hover:-translate-y-0.5" @click="createRipple" @mouseenter="paused = true" @mouseleave="paused = false">
+        <button type="button" class="intro-ripple-host inline-flex items-center gap-1.5 overflow-hidden rounded-full bg-brand px-4 py-2 text-[13px] font-semibold text-white shadow-glow transition-transform hover:-translate-y-0.5" @click="onCta" @mouseenter="paused = true" @mouseleave="paused = false">
           {{ ctaLabel }} <ArrowRight :size="14" />
         </button>
       </div>
@@ -187,7 +192,7 @@ onBeforeUnmount(() => {
             上传对话、链接或 ZIP，Cairn 帮你整理成有证据、有叙事、能继续追问的复盘报告。不是冷冰冰的评分，而是让你一眼看懂这段时间的自己。
           </p>
           <div class="mt-8 flex flex-wrap items-center gap-3">
-            <button type="button" class="intro-ripple-host inline-flex items-center gap-2 overflow-hidden rounded-full bg-gradient-to-r from-brand to-brand-teal px-6 py-3 text-[14px] font-semibold text-white shadow-glow transition-transform hover:-translate-y-0.5" @click="createRipple">
+            <button type="button" class="intro-ripple-host inline-flex items-center gap-2 overflow-hidden rounded-full bg-gradient-to-r from-brand to-brand-teal px-6 py-3 text-[14px] font-semibold text-white shadow-glow transition-transform hover:-translate-y-0.5" @click="onCta">
               {{ ctaLabel }} <ArrowRight :size="16" />
             </button>
             <a href="#journey" class="rounded-full border border-line bg-white/80 px-5 py-3 text-[14px] font-semibold text-muted transition-colors hover:border-brand/40 hover:text-brand">看看怎么运作</a>
@@ -287,7 +292,7 @@ onBeforeUnmount(() => {
         <div class="intro-reveal rounded-[28px] bg-gradient-to-r from-brand via-brand-light to-brand-teal px-8 py-12 text-center text-white shadow-glow">
           <h2 class="text-[30px] font-semibold">下一次复盘，就从一次对话开始</h2>
           <p class="mt-3 text-[14px] text-white/85">把经历留下来，把变化看清楚，把下一步带走。</p>
-          <button type="button" class="intro-ripple-host mt-7 inline-flex items-center gap-2 overflow-hidden rounded-full bg-white px-6 py-3 text-[14px] font-semibold text-brand transition-transform hover:-translate-y-0.5" @click="createRipple">
+          <button type="button" class="intro-ripple-host mt-7 inline-flex items-center gap-2 overflow-hidden rounded-full bg-white px-6 py-3 text-[14px] font-semibold text-brand transition-transform hover:-translate-y-0.5" @click="onCta">
             {{ ctaLabel }} <ArrowRight :size="16" />
           </button>
         </div>
