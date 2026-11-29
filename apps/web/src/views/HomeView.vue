@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { AlertCircle, CheckCircle2, FileText, Info, LoaderCircle, MessagesSquare, Paperclip, Plus, Trash2 } from 'lucide-vue-next'
 import ChatComposer from '../components/ChatComposer.vue'
-import ChatProgressPanel from '../components/ChatProgressPanel.vue'
 import HistorySidebar from '../components/HistorySidebar.vue'
 import ResultCard from '../components/ResultCard.vue'
 import RightInsightPanel from '../components/RightInsightPanel.vue'
 import { workspace } from '../stores/workspace'
 import { fileSizeText, friendlyStageMessage } from '../utils/friendly'
-import type { AgentRoleLabel, UploadFileState } from '../types'
+import type { AgentRoleLabel, ConversationMessage, UploadFileState } from '../types'
+
+const router = useRouter()
 
 onMounted(() => {
   workspace.loadQuickModels()
@@ -48,6 +50,31 @@ function filesOfMessage(message: { fileUids?: string[]; files?: UploadFileState[
 function startNewChat(): void {
   if (workspace.state.busy) return
   workspace.reset()
+}
+
+function statsText(message: ConversationMessage): string {
+  const parts: string[] = []
+  if (message.chatStep) parts.push(message.chatStep)
+  if (message.elapsedMs != null && message.elapsedMs > 0) {
+    parts.push(`${(message.elapsedMs / 1000).toFixed(1)} 秒`)
+  }
+  if (message.usage) {
+    parts.push(`${message.usage.calls} 次调用`)
+    parts.push(`${message.usage.total_tokens} tokens`)
+    parts.push(`¥${message.usage.cost_cny.toFixed(4)}`)
+  }
+  return parts.join(' · ')
+}
+
+function downloadArtifact(message: ConversationMessage): void {
+  if (!message.htmlArtifact) return
+  const blob = new Blob([message.htmlArtifact], { type: 'text/html;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = 'Cairn-完整卡片.html'
+  link.click()
+  URL.revokeObjectURL(url)
 }
 </script>
 
@@ -96,8 +123,6 @@ function startNewChat(): void {
       </div>
 
       <div ref="scrollArea" class="min-h-0 w-full flex-1 space-y-3 overflow-y-auto overscroll-contain py-3 pr-1">
-        <ChatProgressPanel v-if="workspace.state.busy" />
-
         <template v-if="workspace.state.messages.length">
           <div
             v-for="message in workspace.state.messages"
@@ -169,13 +194,41 @@ function startNewChat(): void {
             </div>
           </div>
           <div
+            v-else-if="message.htmlArtifact"
+            class="w-full max-w-[92%] rounded-[18px] rounded-bl-md border border-white/80 bg-white/90 p-4 shadow-sm sm:max-w-[80%]"
+          >
+            <p class="flex items-center gap-1.5 text-[12px] font-semibold text-brand">
+              <FileText :size="14" /> 完整内容已经整理成卡片
+            </p>
+            <p v-if="message.digest" class="mt-2 text-[14px] leading-relaxed text-[#434c60]">{{ message.digest }}</p>
+            <div class="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                class="btn small"
+                @click="router.push({ name: 'html-artifact', params: { messageId: message.id } })"
+              >
+                打开完整卡片
+              </button>
+              <button type="button" class="btn ghost small" @click="downloadArtifact(message)">下载 HTML</button>
+            </div>
+            <p v-if="statsText(message)" class="mt-2.5 border-t border-[#eef0f6] pt-2 text-[10px] text-[#a3abbb]">
+              {{ statsText(message) }}
+            </p>
+          </div>
+          <div
             v-else-if="message.text"
-            class="max-w-[85%] rounded-[18px] px-4 py-3 text-[14px] leading-relaxed shadow-sm"
+            class="max-w-[85%] whitespace-pre-wrap rounded-[18px] px-4 py-3 text-[14px] leading-relaxed shadow-sm"
             :class="message.role === '用户'
               ? 'rounded-br-md bg-gradient-to-br from-brand to-brand-light text-white'
               : 'rounded-bl-md border border-white/80 bg-white/90 text-[#434c60]'"
           >
             {{ message.text }}<span v-if="message.streaming" class="typing-cursor" aria-hidden="true"></span>
+            <p
+              v-if="message.role === '助手' && statsText(message)"
+              class="mt-2 border-t border-[#eef0f6] pt-1.5 text-[10px] font-normal text-[#a3abbb]"
+            >
+              {{ statsText(message) }}
+            </p>
           </div>
           </div>
         </template>

@@ -1,12 +1,16 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { Download, LoaderCircle, Sparkles, Users } from 'lucide-vue-next'
 import { exportsApi, extensionsApi, metricsApi } from '../api/client'
+import { platformApi } from '../api/platformApi'
+import { auth } from '../stores/auth'
 import { workspace } from '../stores/workspace'
 import type {
+  ConsentRecord,
   DailyQuestion,
   DecisionResult,
   PairAnalysisResult,
+  PairRelationship,
   SimulationResult,
 } from '../types'
 import { friendlyError } from '../utils/friendly'
@@ -20,8 +24,42 @@ const question = ref('')
 const decision = ref<DecisionResult | null>(null)
 const pairId = ref<number | null>(null)
 const pairResult = ref<PairAnalysisResult | null>(null)
+const pairs = ref<PairRelationship[]>([])
+const consents = ref<ConsentRecord[]>([])
 const busy = ref('')
 const error = ref('')
+
+const myId = computed(() => auth.state.profile.id)
+
+function otherId(pair: PairRelationship): number {
+  return pair.user_a_id === myId.value ? pair.user_b_id : pair.user_a_id
+}
+
+function isGranted(pair: PairRelationship): boolean {
+  return consents.value.some(
+    (item) => item.counterpart_id === otherId(pair) && item.granted && !item.revoked_at,
+  )
+}
+
+const availablePairs = computed(() =>
+  pairs.value.filter((pair) => pair.status === 'ACTIVE' && !pair.revoked_at && isGranted(pair)),
+)
+
+async function loadRelations(): Promise<void> {
+  try {
+    const [list, grants] = await Promise.all([
+      platformApi.listPairs(),
+      platformApi.listConsents('pair_analysis'),
+    ])
+    pairs.value = list.filter((item) => !item.revoked_at)
+    consents.value = grants
+    if (pairId.value && !availablePairs.value.some((item) => item.id === pairId.value)) {
+      pairId.value = null
+    }
+  } catch (err) {
+    console.error(err)
+  }
+}
 
 function modelArgs() {
   const model = workspace.state.model
@@ -134,7 +172,10 @@ async function download(kind: string, format: 'json' | 'md' | 'html'): Promise<v
   }
 }
 
-onMounted(runDaily)
+onMounted(() => {
+  void runDaily()
+  void loadRelations()
+})
 </script>
 
 <template>
@@ -219,11 +260,19 @@ onMounted(runDaily)
         </div>
         <p class="mt-1 text-[12px] text-muted">双方都同意后，看的是冲突时怎么错位，不是合不合适。</p>
         <div class="mt-4 flex flex-col gap-2 sm:flex-row">
-          <input v-model.number="pairId" type="number" class="flex-1 text-[12px]" placeholder="已确认的关系编号" />
+          <select v-model="pairId" class="field flex-1 text-[12px]">
+            <option :value="null">选择一段已经双方授权的关系</option>
+            <option v-for="pair in availablePairs" :key="pair.id" :value="pair.id">
+              {{ pair.note || '已授权的关系' }}
+            </option>
+          </select>
           <button type="button" class="btn small" :disabled="busy === 'pair' || !pairId" @click="analyzePair">
             <LoaderCircle v-if="busy === 'pair'" :size="14" class="animate-spin" /> 看看错位点
           </button>
         </div>
+        <p v-if="!availablePairs.length" class="mt-2 text-[11px] leading-relaxed text-[#a2958a]">
+          还没有可用的关系。在右上角头像 → 账号设置 → 授权关系里，用对方的邮箱建立关系，双方确认并都允许后就能在这里选到。
+        </p>
         <div v-if="pairResult" class="mt-4">
           <p class="text-[13px] font-medium text-ink">{{ pairResult.summary }}</p>
           <div v-for="(item, index) in pairResult.mismatches" :key="index" class="mt-3 rounded-[12px] border border-[#eef0f6] p-3.5">

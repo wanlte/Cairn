@@ -247,23 +247,39 @@ class ExtensionsService:
         request: CredentialSelection,
     ) -> PairAnalysisResponse:
         pair = await session.get(PairRelationship, pair_id)
-        if not pair or pair.status != "CONFIRMED":
+        if (
+            not pair
+            or pair.status not in ("ACTIVE", "CONFIRMED")
+            or pair.revoked_at is not None
+        ):
             raise AppError("PAIR_NOT_CONFIRMED", "这段关系还没有双方确认", 403, retryable=False)
         if user_id not in (pair.user_a_id, pair.user_b_id):
             raise AppError("PAIR_FORBIDDEN", "你不在这一段关系里", 403, retryable=False)
         other_id = pair.user_b_id if user_id == pair.user_a_id else pair.user_a_id
-        grants = (
+
+        own_grant = (
             await session.execute(
                 select(ConsentRecord).where(
-                    ConsentRecord.user_id.in_([user_id, other_id]),
-                    ConsentRecord.consent_type == "pair_analysis",
+                    ConsentRecord.user_id == user_id,
                     ConsentRecord.counterpart_id == other_id,
+                    ConsentRecord.consent_type == "pair_analysis",
                     ConsentRecord.granted.is_(True),
                     ConsentRecord.revoked_at.is_(None),
                 )
             )
-        ).scalars().all()
-        if len({row.user_id for row in grants}) < 2:
+        ).scalar_one_or_none()
+        counterpart_grant = (
+            await session.execute(
+                select(ConsentRecord).where(
+                    ConsentRecord.user_id == other_id,
+                    ConsentRecord.counterpart_id == user_id,
+                    ConsentRecord.consent_type == "pair_analysis",
+                    ConsentRecord.granted.is_(True),
+                    ConsentRecord.revoked_at.is_(None),
+                )
+            )
+        ).scalar_one_or_none()
+        if not own_grant or not counterpart_grant:
             raise AppError("PAIR_CONSENT_REQUIRED", "需要双方都授权后才能分析", 403, retryable=False)
 
         data = await self._complete(
@@ -278,7 +294,11 @@ class ExtensionsService:
             },
             "pair",
         )
-        return PairAnalysisResponse.model_validate(data)
+        return PairAnalysisResponse(
+            pair_id=pair_id,
+            summary=str(data.get("summary", "")),
+            mismatches=data.get("mismatches", []),
+        )
 
 
 extensions_service = ExtensionsService()

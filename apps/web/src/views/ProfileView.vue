@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { BookOpen, Check, Download, History, Pencil, Plus, Sparkles, Trash2, X } from 'lucide-vue-next'
+import { BookOpen, Check, Download, FileText, History, Pencil, Plus, Sparkles, Trash2, X } from 'lucide-vue-next'
 import { api, ApiError } from '../api/client'
 import { workspace } from '../stores/workspace'
 import { friendlyError } from '../utils/friendly'
@@ -159,6 +159,13 @@ async function loadDiff(index: number): Promise<void> {
         <div class="flex flex-wrap gap-2">
           <button type="button" class="btn small" :disabled="busy" @click="refresh">
             <Sparkles :size="14" class="mr-1 inline" /> {{ busy ? '整理中…' : '更新画像' }}
+          </button>
+          <button
+            type="button"
+            class="btn small"
+            @click="router.push({ name: 'profile-summary', query: current ? { period: current.period } : {} })"
+          >
+            <FileText :size="14" class="mr-1 inline" /> 预览画像 HTML
           </button>
           <button v-if="current" type="button" class="btn ghost small" @click="exportProfile">
             <Download :size="14" class="mr-1 inline" /> 导出画像记录

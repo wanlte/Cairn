@@ -18,6 +18,7 @@ import type {
   UploadFileState,
 } from '../types'
 import { friendlyError, friendlyFileError, friendlyFileSizeError, friendlyStage } from '../utils/friendly'
+import { cleanChatText, extractHtmlArtifact, humanizeDigest } from '../utils/chatArtifact'
 import { normalizeAgentResult } from '../utils/review'
 import { BUILTIN_PROMPTS, DIRECTION_LABELS, recommendDirection } from '../utils/direction'
 
@@ -95,6 +96,11 @@ let activeStreamTask = ''
 let confirmedTask = ''
 let chatTimer: ReturnType<typeof setInterval> | null = null
 let chatStartedAt = 0
+let chatBubbleId = ''
+
+function findMessage(id: string): ConversationMessage | undefined {
+  return state.messages.find((item) => item.id === id)
+}
 
 function stopChatTimer(): void {
   if (chatTimer !== null) {
@@ -102,17 +108,42 @@ function stopChatTimer(): void {
     chatTimer = null
   }
   chatStartedAt = 0
+  chatBubbleId = ''
 }
 
-function startChatTimer(label: string): void {
+function startChatTimer(label: string, messageId = ''): void {
   stopChatTimer()
   chatStartedAt = Date.now()
+  chatBubbleId = messageId
   state.chatStep = label
   state.chatElapsedMs = 0
   state.chatUsage = null
+  const target = messageId ? findMessage(messageId) : undefined
+  if (target) {
+    target.chatStep = label
+    target.elapsedMs = 0
+    target.usage = undefined
+  }
   chatTimer = setInterval(() => {
-    state.chatElapsedMs = Date.now() - chatStartedAt
+    const elapsed = Date.now() - chatStartedAt
+    state.chatElapsedMs = elapsed
+    const current = chatBubbleId ? findMessage(chatBubbleId) : undefined
+    if (current) current.elapsedMs = elapsed
   }, 200)
+}
+
+function finalizeArtifact(messageId: string): void {
+  const message = findMessage(messageId)
+  if (!message || message.htmlArtifact) return
+  const { cleanText, html } = extractHtmlArtifact(message.text)
+  if (html) {
+    message.htmlArtifact = html
+    message.text = cleanText
+    message.digest = humanizeDigest(cleanText)
+    return
+  }
+  const cleaned = cleanChatText(message.text)
+  if (cleaned && cleaned !== message.text) message.text = cleaned
 }
 
 const PLAYBACK_STEP_MS = 600
@@ -403,7 +434,7 @@ export const workspace = {
     )
     let firstDelta = true
     let streamError = ''
-    startChatTimer('正在连接模型')
+    startChatTimer('正在连接模型', bubbleId)
     try {
       const result = await workspaceApi.chat(
         {
@@ -424,14 +455,22 @@ export const workspace = {
             state.taskId = sessionId
           },
           onStage: (frame) => {
-            state.chatStep = frame.label || '正在处理'
+            const step = frame.label || '正在处理'
+            state.chatStep = step
             if (frame.elapsed_ms) state.chatElapsedMs = frame.elapsed_ms
+            const message = findMessage(bubbleId)
+            if (message) {
+              message.chatStep = step
+              if (frame.elapsed_ms) message.elapsedMs = frame.elapsed_ms
+            }
           },
           onUsage: (frame) => {
             state.chatUsage = frame
+            const message = findMessage(bubbleId)
+            if (message) message.usage = frame
           },
           onDelta: (delta) => {
-            const message = state.messages.find((item) => item.id === bubbleId)
+            const message = findMessage(bubbleId)
             if (message) {
               if (firstDelta && hasFiles) message.text = ''
               firstDelta = false
@@ -439,8 +478,9 @@ export const workspace = {
             }
           },
           onDone: () => {
-            const message = state.messages.find((item) => item.id === bubbleId)
+            const message = findMessage(bubbleId)
             if (message) message.streaming = false
+            finalizeArtifact(bubbleId)
           },
           onError: (frame) => {
             streamError = frame.message
@@ -454,8 +494,9 @@ export const workspace = {
         return
       }
       if (streamError) throw new Error(streamError)
-      const message = state.messages.find((item) => item.id === bubbleId)
+      const message = findMessage(bubbleId)
       if (message) message.streaming = false
+      finalizeArtifact(bubbleId)
       state.files.splice(0)
       state.direction = 'free'
       state.customDirection = ''
@@ -463,7 +504,7 @@ export const workspace = {
       state.recommendReason = ''
       state.stage = '已完成'
     } catch (err) {
-      const message = state.messages.find((item) => item.id === bubbleId)
+      const message = findMessage(bubbleId)
       if (message) {
         message.streaming = false
         if (!message.text) message.text = friendlyError(err)
@@ -472,6 +513,9 @@ export const workspace = {
       state.stage = '遇到问题'
       notify(friendlyError(err), 'error')
     } finally {
+      const finalElapsed = chatStartedAt ? Date.now() - chatStartedAt : state.chatElapsedMs
+      const finalMessage = findMessage(bubbleId)
+      if (finalMessage) finalMessage.elapsedMs = finalElapsed
       stopChatTimer()
       state.busy = false
       resetModelTempKeyAfterTask()
@@ -645,6 +689,7 @@ export const workspace = {
           })
         }
       }
+      state.messages.filter((item) => item.kind === 'text').forEach((item) => finalizeArtifact(item.id))
       state.taskId = data.task.task_id
       state.sessionId = data.session_id || ''
       state.result = normalizeAgentResult(data.task.result) || null

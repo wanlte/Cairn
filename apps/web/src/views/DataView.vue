@@ -1,7 +1,18 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { Database, LoaderCircle, RefreshCw } from 'lucide-vue-next'
+import { computed, onMounted, ref } from 'vue'
+import {
+  ArrowRight,
+  Database,
+  FolderInput,
+  LoaderCircle,
+  RefreshCw,
+  ShieldCheck,
+  Sparkles,
+  TrendingUp,
+} from 'lucide-vue-next'
 import { analysisApi, insightsApi, samplesApi, timelineApi } from '../api/client'
+import DataToolsDrawer, { type DataToolKey } from '../components/DataToolsDrawer.vue'
+import SourceImportPanel from '../components/SourceImportPanel.vue'
 import type {
   Coverage,
   DesirabilityFlag,
@@ -10,35 +21,7 @@ import type {
   TimelineEvent,
 } from '../types'
 import { friendlyError } from '../utils/friendly'
-import SampleCoverageCard from '../components/SampleCoverageCard.vue'
-import CounterfactualForm from '../components/CounterfactualForm.vue'
-import SourceImportPanel from '../components/SourceImportPanel.vue'
-import TimelineList from '../components/TimelineList.vue'
-import DriftCurveCard from '../components/DriftCurve.vue'
-import RelationGraphCard from '../components/RelationGraph.vue'
-import PlanBoard from '../components/PlanBoard.vue'
 
-type Tab =
-  | 'coverage'
-  | 'counterfactual'
-  | 'import'
-  | 'timeline'
-  | 'desirability'
-  | 'drift'
-  | 'graph'
-  | 'plan'
-const tabs: { key: Tab; label: string }[] = [
-  { key: 'coverage', label: '样本体检' },
-  { key: 'counterfactual', label: '反事实补录' },
-  { key: 'import', label: '多源导入' },
-  { key: 'timeline', label: '时间线' },
-  { key: 'desirability', label: '表达提醒' },
-  { key: 'drift', label: '变化曲线' },
-  { key: 'graph', label: '关系图' },
-  { key: 'plan', label: '行动规划' },
-]
-
-const tab = ref<Tab>('coverage')
 const coverage = ref<Coverage | null>(null)
 const events = ref<TimelineEvent[]>([])
 const flags = ref<DesirabilityFlag[]>([])
@@ -47,6 +30,8 @@ const graph = ref<RelationGraph>({ nodes: [], edges: [] })
 const lowPrecisionCount = ref(0)
 const loading = ref(false)
 const error = ref('')
+const tools = ref<InstanceType<typeof DataToolsDrawer> | null>(null)
+const showEmptyImport = ref(false)
 
 async function load(): Promise<void> {
   loading.value = true
@@ -85,6 +70,64 @@ async function rebuildGraph(): Promise<void> {
   }
 }
 
+const hasData = computed(
+  () => events.value.length > 0 || (coverage.value?.scenarios ?? 0) > 0 || (coverage.value?.sources ?? 0) > 0,
+)
+const recordCount = computed(() => events.value.length)
+const topicCount = computed(() => coverage.value?.scenarios ?? 0)
+const sourceCount = computed(() => coverage.value?.sources ?? 0)
+const lastRecord = computed(() => {
+  const dated = events.value.filter((item) => item.occurred_at)
+  return dated[0]?.occurred_at?.slice(0, 10) || '还没有带日期的记录'
+})
+
+function scoreText(score: number | undefined): string {
+  if (score == null) return '还没检查'
+  return `${Math.round(score <= 1 ? score * 100 : score)}%`
+}
+
+const coverageText = computed(() => {
+  const item = coverage.value
+  if (!item) return '还没检查'
+  return `${item.level} · ${scoreText(item.score)}`
+})
+
+interface Recommendation {
+  label: string
+  key: DataToolKey
+  why: string
+}
+
+const recommendations = computed<Recommendation[]>(() => {
+  if (!hasData.value) {
+    return [{ label: '导入对话', key: 'import', why: '先把手里的对话带进来' }]
+  }
+  const list: Recommendation[] = []
+  if (coverage.value?.low_confidence) {
+    list.push({ label: '补一条“如果当时……”', key: 'counterfactual', why: '有几处证据还不够确定' })
+  }
+  if (flags.value.length) {
+    list.push({ label: '看看表达提醒', key: 'desirability', why: `发现了 ${flags.value.length} 处“应该怎么说”的痕迹` })
+  }
+  if (curve.value.total_snapshots < 2) {
+    list.push({ label: '生成复盘', key: 'plan', why: '再攒一次画像，就能看出变化' })
+  } else {
+    list.push({ label: '看看想法怎么变了', key: 'drift', why: '已经有几次画像记录了' })
+  }
+  return list.slice(0, 3)
+})
+
+const headline = computed(() => {
+  if (loading.value && !coverage.value) return '正在看看你手里有哪些记录…'
+  if (!hasData.value) return '还没有记录。先导入几段对话，这里就会开始回答你的四个问题。'
+  const next = recommendations.value[0]?.label || '导入对话'
+  return `你已经记录了 ${recordCount.value} 条对话，覆盖 ${topicCount.value} 个主题；最值得先做的是${next}。`
+})
+
+function openTool(key: DataToolKey): void {
+  tools.value?.choose(key)
+}
+
 onMounted(load)
 </script>
 
@@ -100,74 +143,163 @@ onMounted(load)
             <Database :size="20" />
           </span>
           <div>
-            <h1 class="text-[30px] font-semibold tracking-tight text-ink">数据与样本</h1>
-            <p class="mt-0.5 text-[13px] text-muted">先看清手里的记录，再谈分析和规划。</p>
+            <h1 class="text-[30px] font-semibold tracking-tight text-ink">我的数据</h1>
+            <p class="mt-0.5 text-[13px] text-muted">四个问题，一眼看清现在和下一步。</p>
           </div>
         </div>
-        <div class="flex flex-wrap gap-2">
-          <button
-            v-if="tab === 'graph'"
-            type="button"
-            class="btn ghost small"
-            :disabled="loading"
-            @click="rebuildGraph"
-          >
-            <RefreshCw :size="14" class="mr-1 inline" /> 重建关系
-          </button>
-          <button type="button" class="btn ghost small" :disabled="loading" @click="load">
-            <LoaderCircle v-if="loading" :size="14" class="animate-spin" />
-            <RefreshCw v-else :size="14" />
-            重新检查
-          </button>
-        </div>
-      </div>
-
-      <div v-if="error" class="mb-4 rounded-[14px] border border-red-100 bg-red-50 px-4 py-2.5 text-[13px] text-[#b42318]">
-        {{ error }}
-      </div>
-
-      <nav class="mb-5 flex flex-wrap gap-2 rounded-full bg-white/70 p-1.5 shadow-soft backdrop-blur-sm">
-        <button
-          v-for="item in tabs"
-          :key="item.key"
-          type="button"
-          class="rounded-full px-4 py-2 text-[13px] font-semibold transition-all"
-          :class="tab === item.key ? 'bg-brand text-white shadow-sm' : 'text-[#667085] hover:text-ink'"
-          @click="tab = item.key"
-        >
-          {{ item.label }}
+        <button type="button" class="btn ghost small" :disabled="loading" @click="load">
+          <LoaderCircle v-if="loading" :size="14" class="animate-spin" />
+          <RefreshCw v-else :size="14" />
+          重新检查
         </button>
-      </nav>
+      </div>
 
-      <SampleCoverageCard v-if="tab === 'coverage'" :coverage="coverage" :loading="loading" />
-      <CounterfactualForm v-else-if="tab === 'counterfactual'" />
-      <SourceImportPanel v-else-if="tab === 'import'" @imported="load" />
-      <TimelineList v-else-if="tab === 'timeline'" :events="events" :low-precision-count="lowPrecisionCount" />
-      <DriftCurveCard v-else-if="tab === 'drift'" :points="curve.points" />
-      <RelationGraphCard v-else-if="tab === 'graph'" :graph="graph" />
-      <PlanBoard v-else-if="tab === 'plan'" />
-      <section v-else class="card animate-fade-up">
-        <div class="card-head">
-          <div>
-            <h2 class="text-[16px] font-semibold text-ink">表达提醒</h2>
-            <p class="mt-1 text-[12px] text-muted">这些记录里有些「应该怎么说」的痕迹，值得再想想真实想法。</p>
-          </div>
-          <span class="badge amber">{{ flags.length }} 条</span>
+      <p v-if="error" class="mb-4 rounded-[14px] border border-red-100 bg-red-50 px-4 py-2.5 text-[13px] text-[#b42318]">
+        {{ error }}
+      </p>
+
+      <div class="mb-5 rounded-[20px] border border-white bg-gradient-to-br from-white/95 to-[#eef0ff]/80 px-6 py-5 shadow-glow animate-fade-up">
+        <p class="flex items-center gap-2 text-[11px] font-semibold tracking-[.14em] text-brand">
+          <Sparkles :size="13" /> 一句话结论
+        </p>
+        <p class="mt-2 text-[18px] font-semibold leading-relaxed text-ink">{{ headline }}</p>
+      </div>
+
+      <div v-if="!hasData && !loading" class="rounded-[20px] border border-white/80 bg-white/85 p-8 text-center shadow-soft animate-fade-up">
+        <span class="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-brand/10 text-brand">
+          <FolderInput :size="22" />
+        </span>
+        <p class="mt-4 text-[16px] font-semibold text-ink">从一段对话开始</p>
+        <p class="mt-1.5 text-[13px] text-muted">把聊天记录、日记或笔记带进来，剩下的问题系统会替你回答。</p>
+        <button type="button" class="btn small mt-5" @click="showEmptyImport = !showEmptyImport">
+          导入对话 <ArrowRight :size="14" class="ml-1 inline" />
+        </button>
+        <div v-if="showEmptyImport" class="mt-5 text-left animate-fade-up">
+          <SourceImportPanel @imported="load" />
         </div>
-        <div v-if="flags.length" class="list">
-          <div v-for="flag in flags" :key="flag.fragment_id" class="list-item">
-            <div class="flex items-center gap-2">
-              <span class="badge amber">痕迹强度 {{ Math.round(flag.score * 100) }}%</span>
-              <span class="text-[11px] text-muted">记录 #{{ flag.fragment_id }}</span>
+      </div>
+
+      <template v-else>
+        <div class="grid gap-4 md:grid-cols-2">
+          <section class="card animate-fade-up">
+            <div class="card-head">
+              <div>
+                <h2 class="text-[17px] font-semibold text-ink">我现在有什么数据</h2>
+                <p class="mt-1 text-[12px] text-muted">手里已经攒下的记录</p>
+              </div>
+              <span class="badge gray"><Database :size="12" class="mr-1 inline" />{{ recordCount }}</span>
             </div>
-            <p class="mt-2 text-[13px] text-ink">{{ flag.summary }}</p>
-            <div class="evidence">
-              <span v-for="signal in flag.signals" :key="signal">{{ signal }}</span>
+            <div class="mt-4 grid grid-cols-3 gap-3 text-center">
+              <div class="rounded-[12px] bg-[#f8fafc] py-3">
+                <p class="text-[20px] font-semibold text-ink">{{ recordCount }}</p>
+                <p class="mt-0.5 text-[11px] text-muted">条记录</p>
+              </div>
+              <div class="rounded-[12px] bg-[#f8fafc] py-3">
+                <p class="text-[20px] font-semibold text-ink">{{ topicCount }}</p>
+                <p class="mt-0.5 text-[11px] text-muted">个主题</p>
+              </div>
+              <div class="rounded-[12px] bg-[#f8fafc] py-3">
+                <p class="text-[20px] font-semibold text-ink">{{ sourceCount }}</p>
+                <p class="mt-0.5 text-[11px] text-muted">种来源</p>
+              </div>
             </div>
-          </div>
+            <p class="mt-3 text-[12px] text-muted">最近一条：{{ lastRecord }}</p>
+            <div class="mt-4 border-t border-[#eef0f6] pt-3">
+              <button type="button" class="btn ghost small" @click="openTool('import')">导入更多对话 <ArrowRight :size="13" class="ml-1 inline" /></button>
+            </div>
+          </section>
+
+          <section class="card animate-fade-up" style="animation-delay: .06s">
+            <div class="card-head">
+              <div>
+                <h2 class="text-[17px] font-semibold text-ink">数据够不够用</h2>
+                <p class="mt-1 text-[12px] text-muted">哪些地方还值得补一补</p>
+              </div>
+              <span class="badge" :class="coverage?.low_confidence ? 'amber' : 'gray'">
+                <ShieldCheck :size="12" class="mr-1 inline" />{{ coverageText }}
+              </span>
+            </div>
+            <div class="mt-4 space-y-2 text-[13px]">
+              <p class="flex justify-between rounded-[12px] bg-[#f8fafc] px-3.5 py-2.5">
+                <span class="text-muted">证据还不够确定的地方</span>
+                <span class="font-semibold" :class="coverage?.low_confidence ? 'text-[#b45309]' : 'text-[#0f766e]'">
+                  {{ coverage?.low_confidence ? '有' : '暂时没有' }}
+                </span>
+              </p>
+              <p class="flex justify-between rounded-[12px] bg-[#f8fafc] px-3.5 py-2.5">
+                <span class="text-muted">时间不够精确的记录</span>
+                <span class="font-semibold text-ink">{{ lowPrecisionCount }} 条</span>
+              </p>
+              <p class="flex justify-between rounded-[12px] bg-[#f8fafc] px-3.5 py-2.5">
+                <span class="text-muted">“应该怎么说”的痕迹</span>
+                <span class="font-semibold text-ink">{{ flags.length }} 条</span>
+              </p>
+            </div>
+            <div class="mt-4 border-t border-[#eef0f6] pt-3">
+              <button type="button" class="btn ghost small" @click="openTool('coverage')">看看记录够不够 <ArrowRight :size="13" class="ml-1 inline" /></button>
+            </div>
+          </section>
+
+          <section class="card animate-fade-up" style="animation-delay: .12s">
+            <div class="card-head">
+              <div>
+                <h2 class="text-[17px] font-semibold text-ink">最近发生了什么变化</h2>
+                <p class="mt-1 text-[12px] text-muted">时间线、画像和主题的变化</p>
+              </div>
+              <span class="badge gray"><TrendingUp :size="12" class="mr-1 inline" />{{ curve.total_snapshots }} 次画像</span>
+            </div>
+            <div v-if="events.length" class="mt-4 space-y-2">
+              <div v-for="item in events.slice(0, 5)" :key="item.id" class="rounded-[12px] bg-[#f8fafc] px-3.5 py-2.5">
+                <p class="truncate text-[13px] font-medium text-ink">{{ item.title }}</p>
+                <p class="mt-0.5 text-[11px] text-muted">{{ item.occurred_at?.slice(0, 10) || '时间不确定' }}</p>
+              </div>
+            </div>
+            <p v-else class="mt-4 text-[13px] text-muted">还没有能排进时间线的事件。</p>
+            <p class="mt-3 text-[12px] text-muted">人和主题的关系：{{ graph.nodes.length }} 个节点</p>
+            <div class="mt-4 border-t border-[#eef0f6] pt-3">
+              <button type="button" class="btn ghost small" @click="openTool('timeline')">看看最近发生了什么 <ArrowRight :size="13" class="ml-1 inline" /></button>
+            </div>
+          </section>
+
+          <section class="card animate-fade-up" style="animation-delay: .18s">
+            <div class="card-head">
+              <div>
+                <h2 class="text-[17px] font-semibold text-ink">我下一步该做什么</h2>
+                <p class="mt-1 text-[12px] text-muted">根据现在的数据，挑最要紧的做</p>
+              </div>
+              <span class="badge green">{{ recommendations.length }} 件事</span>
+            </div>
+            <div class="mt-4 space-y-2">
+              <button
+                v-for="item in recommendations"
+                :key="item.key"
+                type="button"
+                class="flex w-full items-center justify-between gap-3 rounded-[12px] border border-[#eef0f6] px-3.5 py-3 text-left transition-colors hover:border-brand/30 hover:bg-brand/5"
+                @click="openTool(item.key)"
+              >
+                <span class="min-w-0">
+                  <span class="block text-[13px] font-semibold text-ink">{{ item.label }}</span>
+                  <span class="mt-0.5 block text-[11px] text-muted">{{ item.why }}</span>
+                </span>
+                <ArrowRight :size="14" class="shrink-0 text-brand" />
+              </button>
+            </div>
+          </section>
         </div>
-        <div v-else class="empty">没有发现明显的表达偏差，挺好的。</div>
-      </section>
+
+        <DataToolsDrawer
+          ref="tools"
+          :coverage="coverage"
+          :events="events"
+          :low-precision-count="lowPrecisionCount"
+          :flags="flags"
+          :curve-points="curve.points"
+          :graph="graph"
+          :loading="loading"
+          @rebuild="rebuildGraph"
+          @imported="load"
+        />
+      </template>
     </div>
   </div>
 </template>

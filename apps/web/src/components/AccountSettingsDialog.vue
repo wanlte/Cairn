@@ -4,6 +4,7 @@ import { Check, LockKeyhole, Save, X } from 'lucide-vue-next'
 import { auth } from '../stores/auth'
 import { friendlyError } from '../utils/friendly'
 import AvatarBadge from './AvatarBadge.vue'
+import RelationSettings from './RelationSettings.vue'
 
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: [] }>()
@@ -166,6 +167,8 @@ function changePassword(): void {
           </button>
         </div>
       </section>
+
+      <RelationSettings />
     </div>
   </div>
 </template>

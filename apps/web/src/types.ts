@@ -293,6 +293,33 @@ export interface ConversationMessage {
   result?: AgentResult
   directionKey?: DirectionKey
   directionLabel?: string
+  htmlArtifact?: string
+  digest?: string
+  chatStep?: string
+  elapsedMs?: number
+  usage?: ChatUsageFrame
+}
+
+export interface PairRelationship {
+  id: number
+  user_a_id: number
+  user_b_id: number
+  status: string
+  created_by: number
+  note: string | null
+  confirmed_at: string | null
+  revoked_at: string | null
+  created_at: string
+}
+
+export interface ConsentRecord {
+  id: number
+  consent_type: string
+  version: string
+  counterpart_id: number | null
+  granted: boolean
+  granted_at: string
+  revoked_at: string | null
 }
 
 export interface ChatFilePayload {

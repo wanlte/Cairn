@@ -14,6 +14,18 @@ export const router = createRouter({
     { path: '/intro', name: 'intro', component: () => import('./views/IntroView.vue') },
     { path: '/', name: 'home', component: HomeView, meta: { requiresAuth: true } },
     { path: '/profile', name: 'profile', component: ProfileView, meta: { requiresAuth: true } },
+    {
+      path: '/profile/summary',
+      name: 'profile-summary',
+      component: () => import('./views/ProfileSummaryView.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/html-artifact/:messageId',
+      name: 'html-artifact',
+      component: () => import('./views/HtmlArtifactView.vue'),
+      meta: { requiresAuth: true },
+    },
     { path: '/reports', name: 'reports', component: ReviewReportView, meta: { requiresAuth: true } },
     { path: '/data', name: 'data', component: DataView, meta: { requiresAuth: true } },
     { path: '/lab', name: 'lab', component: LabView, meta: { requiresAuth: true } },

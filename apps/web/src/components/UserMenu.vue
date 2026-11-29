@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { ChevronDown, Info, LogOut, Settings2 } from 'lucide-vue-next'
+import { BarChart3, ChevronDown, Info, LogOut, Settings2 } from 'lucide-vue-next'
 import { auth } from '../stores/auth'
 import AvatarBadge from './AvatarBadge.vue'
 
@@ -8,6 +8,7 @@ const emit = defineEmits<{
   settings: []
   intro: []
   logout: []
+  metrics: []
 }>()
 
 const open = ref(false)
@@ -20,10 +21,11 @@ function onDocumentClick(event: MouseEvent): void {
 onMounted(() => document.addEventListener('click', onDocumentClick))
 onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
 
-function run(action: 'settings' | 'intro' | 'logout'): void {
+function run(action: 'settings' | 'intro' | 'logout' | 'metrics'): void {
   open.value = false
   if (action === 'settings') emit('settings')
   else if (action === 'intro') emit('intro')
+  else if (action === 'metrics') emit('metrics')
   else emit('logout')
 }
 </script>
@@ -68,6 +70,13 @@ function run(action: 'settings' | 'intro' | 'logout'): void {
         @click="run('intro')"
       >
         <Info :size="15" /> 产品介绍
+      </button>
+      <button
+        type="button"
+        class="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-[13px] text-[#434c60] transition-colors hover:bg-brand/8 hover:text-brand"
+        @click="run('metrics')"
+      >
+        <BarChart3 :size="15" /> 项目评测（高级）
       </button>
       <button
         type="button"
