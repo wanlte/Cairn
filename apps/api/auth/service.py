@@ -114,4 +114,3 @@ async def change_password(
     user.password_hash = hash_password(new_password)
     session.add(user)
     await session.flush()
-
