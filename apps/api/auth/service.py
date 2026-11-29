@@ -5,6 +5,7 @@ from pwdlib import PasswordHash
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.auth.schemas import UserProfileResponse
 from apps.api.config import get_settings
 from apps.api.db.models.user import User
 from apps.api.errors import AppError
@@ -18,6 +19,17 @@ def hash_password(password: str) -> str:
 
 def verify_password(password: str, hashed: str) -> bool:
     return _password_hash.verify(password, hashed)
+
+
+def profile_response(user: User) -> UserProfileResponse:
+    return UserProfileResponse(
+        id=user.id,
+        email=user.email,
+        nickname=user.nickname,
+        bio=user.bio,
+        avatar_preset=user.avatar_preset,
+        avatar_color=user.avatar_color,
+    )
 
 
 def _create_token(user_id: int, token_type: str, expires: timedelta) -> str:
@@ -75,3 +87,31 @@ async def refresh_tokens(session: AsyncSession, refresh_token: str) -> tuple[str
     if not user:
         raise AppError("INVALID_TOKEN", "用户不存在", 401, retryable=False)
     return create_access_token(user.id), create_refresh_token(user.id)
+
+
+async def update_profile(
+    session: AsyncSession,
+    user: User,
+    nickname: str,
+    bio: str,
+    avatar_preset: str,
+    avatar_color: str,
+) -> User:
+    user.nickname = nickname.strip()
+    user.bio = bio.strip()
+    user.avatar_preset = avatar_preset
+    user.avatar_color = avatar_color
+    session.add(user)
+    await session.flush()
+    return user
+
+
+async def change_password(
+    session: AsyncSession, user: User, old_password: str, new_password: str
+) -> None:
+    if not verify_password(old_password, user.password_hash):
+        raise AppError("INVALID_PASSWORD", "当前密码不正确", 400, retryable=False)
+    user.password_hash = hash_password(new_password)
+    session.add(user)
+    await session.flush()
+

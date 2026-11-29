@@ -37,6 +37,9 @@ export const router = createRouter({
 })
 
 router.beforeEach((to) => {
+  if (to.name === 'home' && !auth.isLoggedIn.value) {
+    return { name: 'intro' }
+  }
   if (to.meta.requiresAuth && !auth.isLoggedIn.value) {
     return { name: 'login' }
   }

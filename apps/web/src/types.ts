@@ -4,6 +4,27 @@ export interface TokenResponse {
   token_type: string
 }
 
+export interface UserProfile {
+  id: number
+  email: string
+  nickname: string
+  bio: string
+  avatar_preset: string
+  avatar_color: string
+}
+
+export interface UpdateProfilePayload {
+  nickname: string
+  bio: string
+  avatar_preset: string
+  avatar_color: string
+}
+
+export interface ChangePasswordPayload {
+  old_password: string
+  new_password: string
+}
+
 export interface ApiErrorBody {
   code: string
   message: string
@@ -314,11 +335,30 @@ export interface ChatErrorFrame {
   code?: string | null
 }
 
+export interface ChatStageFrame {
+  type: 'stage'
+  stage: string
+  label: string
+  elapsed_ms: number
+}
+
+export interface ChatUsageFrame {
+  type: 'usage'
+  calls: number
+  prompt_tokens: number
+  completion_tokens: number
+  total_tokens: number
+  cost_cny: number
+  latency_ms: number
+}
+
 export type ChatStreamFrame =
   | ChatMetaFrame
   | ChatDeltaFrame
   | ChatDoneFrame
   | ChatErrorFrame
+  | ChatStageFrame
+  | ChatUsageFrame
 
 export interface AgentBubble {
   id: string

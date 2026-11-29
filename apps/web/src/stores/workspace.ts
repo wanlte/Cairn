@@ -8,6 +8,7 @@ import {
 import type {
   AgentBubble,
   AgentResult,
+  ChatUsageFrame,
   ConversationMessage,
   DirectionKey,
   ModelSelection,
@@ -78,6 +79,9 @@ const state = reactive({
   history: [] as WorkspaceTaskResponse[],
   historyLoading: false,
   historyArchived: false,
+  chatStep: '准备中' as string,
+  chatElapsedMs: 0,
+  chatUsage: null as ChatUsageFrame | null,
 })
 
 const availablePrompts = computed(() => [...BUILTIN_PROMPTS, ...state.savedPrompts])
@@ -89,6 +93,27 @@ const selectedPrompts = computed(() =>
 
 let activeStreamTask = ''
 let confirmedTask = ''
+let chatTimer: ReturnType<typeof setInterval> | null = null
+let chatStartedAt = 0
+
+function stopChatTimer(): void {
+  if (chatTimer !== null) {
+    clearInterval(chatTimer)
+    chatTimer = null
+  }
+  chatStartedAt = 0
+}
+
+function startChatTimer(label: string): void {
+  stopChatTimer()
+  chatStartedAt = Date.now()
+  state.chatStep = label
+  state.chatElapsedMs = 0
+  state.chatUsage = null
+  chatTimer = setInterval(() => {
+    state.chatElapsedMs = Date.now() - chatStartedAt
+  }, 200)
+}
 
 const PLAYBACK_STEP_MS = 600
 let playbackQueue: import('../api/client').WorkspaceEvent[] = []
@@ -148,6 +173,7 @@ function resetModelTempKeyAfterTask(): void {
 
 async function runTask(text: string): Promise<void> {
   state.busy = true
+  startChatTimer('正在处理任务')
   try {
     const response = await workspaceApi.createTask({
       message: text,
@@ -188,6 +214,7 @@ async function runTask(text: string): Promise<void> {
     notify(friendlyError(err), 'error')
     pushMessage('助手', friendlyError(err))
   } finally {
+    stopChatTimer()
     state.busy = false
     resetModelTempKeyAfterTask()
   }
@@ -376,6 +403,7 @@ export const workspace = {
     )
     let firstDelta = true
     let streamError = ''
+    startChatTimer('正在连接模型')
     try {
       const result = await workspaceApi.chat(
         {
@@ -394,6 +422,13 @@ export const workspace = {
           onMeta: (sessionId) => {
             state.sessionId = sessionId
             state.taskId = sessionId
+          },
+          onStage: (frame) => {
+            state.chatStep = frame.label || '正在处理'
+            if (frame.elapsed_ms) state.chatElapsedMs = frame.elapsed_ms
+          },
+          onUsage: (frame) => {
+            state.chatUsage = frame
           },
           onDelta: (delta) => {
             const message = state.messages.find((item) => item.id === bubbleId)
@@ -437,6 +472,7 @@ export const workspace = {
       state.stage = '遇到问题'
       notify(friendlyError(err), 'error')
     } finally {
+      stopChatTimer()
       state.busy = false
       resetModelTempKeyAfterTask()
       void workspaceApi.list().then((items) => { state.history = items }).catch(() => undefined)
@@ -469,14 +505,29 @@ export const workspace = {
   },
 
   reset(): void {
+    stopChatTimer()
+    resetPlayback()
+    activeStreamTask = ''
+    confirmedTask = ''
     state.messages.splice(0)
     state.bubbles.splice(0)
     state.files.splice(0)
+    state.input = ''
+    state.busy = false
     state.result = null
     state.confirmPrompt = ''
     state.stage = '等待中'
     state.taskId = ''
     state.sessionId = ''
+    state.direction = 'free'
+    state.customDirection = ''
+    state.selectedPromptIds.splice(0)
+    state.recommendReason = ''
+    state.notice = ''
+    state.noticeKind = 'info'
+    state.chatStep = '准备中'
+    state.chatElapsedMs = 0
+    state.chatUsage = null
   },
 
   async loadHistory(limit = 50): Promise<void> {

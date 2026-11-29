@@ -1,17 +1,19 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ChevronDown, LogOut, SlidersHorizontal, Sparkles } from 'lucide-vue-next'
+import { ChevronDown, SlidersHorizontal, Sparkles } from 'lucide-vue-next'
 import { auth } from './stores/auth'
 import { workspace } from './stores/workspace'
+import AccountSettingsDialog from './components/AccountSettingsDialog.vue'
 import ModelQuickPanel from './components/ModelQuickPanel.vue'
+import UserMenu from './components/UserMenu.vue'
 
 const route = useRoute()
 const router = useRouter()
 const modelOpen = ref(false)
+const settingsOpen = ref(false)
 
 const onHome = computed(() => route.name === 'home')
-const onIntro = computed(() => route.name === 'intro')
 const onData = computed(() => route.name === 'data')
 const onLab = computed(() => route.name === 'lab')
 const onMetrics = computed(() => route.name === 'metrics')
@@ -31,6 +33,10 @@ function logout(): void {
   auth.logout()
   router.push({ name: 'login' })
 }
+
+onMounted(() => {
+  if (auth.isLoggedIn.value) auth.loadProfile().catch((error: unknown) => console.error(error))
+})
 </script>
 
 <template>
@@ -99,14 +105,6 @@ function logout(): void {
           >
             报告
           </button>
-          <button
-            type="button"
-            class="rounded-full px-5 py-1.5 text-[13px] font-semibold transition-all duration-200"
-            :class="onIntro ? 'bg-white text-brand shadow-sm' : 'text-[#7a839a] hover:text-ink'"
-            @click="go('intro')"
-          >
-            介绍
-          </button>
         </nav>
 
         <div class="flex items-center gap-2">
@@ -130,14 +128,7 @@ function logout(): void {
             </button>
             <ModelQuickPanel :open="modelOpen" @close="modelOpen = false" />
           </div>
-          <button
-            type="button"
-            class="flex h-9 w-9 items-center justify-center rounded-full text-[#9aa2b4] transition-colors hover:bg-red-50 hover:text-[#b42318]"
-            aria-label="退出登录"
-            @click="logout"
-          >
-            <LogOut :size="16" />
-          </button>
+          <UserMenu @settings="settingsOpen = true" @intro="go('intro')" @logout="logout" />
         </div>
       </div>
     </header>
@@ -145,5 +136,6 @@ function logout(): void {
     <main class="min-h-screen pt-[68px]">
       <router-view />
     </main>
+    <AccountSettingsDialog :open="settingsOpen" @close="settingsOpen = false" />
   </div>
 </template>

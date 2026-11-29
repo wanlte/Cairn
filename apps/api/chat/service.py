@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
+from time import perf_counter
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -24,10 +25,13 @@ from apps.api.chat.schemas import (
     ChatMetaFrame,
     ChatRedirect,
     ChatRequest,
+    ChatStageFrame,
+    ChatUsageFrame,
 )
 from apps.api.db.models.chat import ChatMessage
 from apps.api.db.models.workspace import WorkspaceTask
 from apps.api.gateway.factory import build_gateway_for_user
+from apps.api.gateway.metering import calculate_cost
 from apps.api.gateway.schemas import GatewayOptions, GatewayRequest, UnifiedError
 from apps.api.gateway.service import Meter
 from apps.api.ingestion.web import LinkContext, extract_link_context
@@ -270,13 +274,35 @@ async def stream_chat(
 
     yield ChatMetaFrame(session_id=task.task_key)
 
+    started_at = perf_counter()
+    usage_frame: ChatUsageFrame | None = None
+
+    def stage_frame(stage: str, label: str) -> ChatStageFrame:
+        return ChatStageFrame(
+            stage=stage,
+            label=label,
+            elapsed_ms=max(0, int((perf_counter() - started_at) * 1000)),
+        )
+
+    yield stage_frame("connecting", "正在连接模型")
     parts: list[str] = []
     error_frame: ChatErrorFrame | None = None
     try:
         async for chunk in gateway.complete_stream(request, meter=meter):
             if chunk.delta:
+                if len(parts) == 0:
+                    yield stage_frame("generating", "正在生成回答")
                 parts.append(chunk.delta)
                 yield ChatDeltaFrame(delta=chunk.delta)
+            if chunk.usage is not None:
+                usage_frame = ChatUsageFrame(
+                    calls=1,
+                    prompt_tokens=chunk.usage.prompt_tokens,
+                    completion_tokens=chunk.usage.completion_tokens,
+                    total_tokens=chunk.usage.prompt_tokens + chunk.usage.completion_tokens,
+                    cost_cny=float(calculate_cost(chunk.usage.prompt_tokens, chunk.usage.completion_tokens)),
+                    latency_ms=max(0, int((perf_counter() - started_at) * 1000)),
+                )
     except asyncio.CancelledError:
         await asyncio.shield(_persist_turn(session, task, user_id, "".join(parts)))
         raise
@@ -285,7 +311,10 @@ async def stream_chat(
     except Exception:  # noqa: BLE001 - 流式失败也要给用户可理解的帧
         error_frame = ChatErrorFrame(message="回答没能生成完成，请稍后再试", code="SERVER_ERROR")
 
+    yield stage_frame("saving", "正在整理结果")
     assistant = await _persist_turn(session, task, user_id, "".join(parts))
+    if usage_frame is not None:
+        yield usage_frame
     if error_frame is not None:
         yield error_frame
     else:

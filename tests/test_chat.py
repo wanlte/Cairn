@@ -111,6 +111,15 @@ async def test_chat_stream_persists_session_and_reuses_context(
         "好",
         "呀",
     ]
+    stages = [frame for frame in frames if frame["type"] == "stage"]
+    assert [item["stage"] for item in stages] == ["connecting", "generating", "saving"]
+    assert all(item["elapsed_ms"] >= 0 for item in stages)
+    usage = next(frame for frame in frames if frame["type"] == "usage")
+    assert usage["calls"] == 1
+    assert usage["prompt_tokens"] == 3
+    assert usage["completion_tokens"] == 3
+    assert usage["total_tokens"] == 6
+    assert usage["cost_cny"] >= 0
     assert frames[-1]["type"] == "done"
     assert isinstance(frames[-1]["message_id"], int)
 
@@ -226,7 +235,10 @@ async def test_partial_answer_is_persisted_on_stream_error(
         "/api/v1/workspace/chat", json={"message": "继续"}, headers=headers
     )
     frames = _frames(response.text)
-    assert [frame["type"] for frame in frames] == ["meta", "delta", "error"]
+    core_types = [
+        frame["type"] for frame in frames if frame["type"] not in {"stage", "usage"}
+    ]
+    assert core_types == ["meta", "delta", "error"]
     assert frames[-1]["code"] == "SERVER_ERROR"
 
     rows = (

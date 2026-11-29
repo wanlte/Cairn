@@ -41,4 +41,28 @@ class ChatErrorFrame(BaseModel):
     code: str | None = None
 
 
-ChatFrame = ChatMetaFrame | ChatDeltaFrame | ChatDoneFrame | ChatErrorFrame
+class ChatStageFrame(BaseModel):
+    type: Literal["stage"] = "stage"
+    stage: str
+    label: str
+    elapsed_ms: int = 0
+
+
+class ChatUsageFrame(BaseModel):
+    type: Literal["usage"] = "usage"
+    calls: int = 1
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    total_tokens: int = 0
+    cost_cny: float = 0.0
+    latency_ms: int = 0
+
+
+ChatFrame = (
+    ChatMetaFrame
+    | ChatDeltaFrame
+    | ChatDoneFrame
+    | ChatErrorFrame
+    | ChatStageFrame
+    | ChatUsageFrame
+)

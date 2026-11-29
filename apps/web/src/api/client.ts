@@ -5,7 +5,10 @@ import type {
   ChatRedirectFrame,
   ChatErrorFrame,
   ChatRequestPayload,
+  ChatStageFrame,
   ChatStreamFrame,
+  ChatUsageFrame,
+  ChangePasswordPayload,
   ConversationSummary,
   Coverage,
   CounterfactualEntry,
@@ -30,6 +33,8 @@ import type {
   SimulationResult,
   TaskStage,
   TimelineResponse,
+  UpdateProfilePayload,
+  UserProfile,
   WeeklyFill,
 } from '../types'
 
@@ -222,9 +227,19 @@ export interface WorkspaceConfirmBody {
 
 export interface ChatStreamHandlers {
   onMeta?: (sessionId: string) => void
+  onStage?: (frame: ChatStageFrame) => void
+  onUsage?: (frame: ChatUsageFrame) => void
   onDelta?: (delta: string) => void
   onDone?: (messageId: number) => void
   onError?: (frame: ChatErrorFrame) => void
+}
+
+export const authApi = {
+  me: () => api.get<UserProfile>('/auth/me'),
+  updateProfile: (payload: UpdateProfilePayload) =>
+    api.patch<UserProfile>('/auth/me', payload),
+  changePassword: (payload: ChangePasswordPayload) =>
+    api.post<{ updated: boolean }>('/auth/change-password', payload),
 }
 
 export const workspaceApi = {
@@ -278,6 +293,8 @@ export const workspaceApi = {
       try {
         const event = JSON.parse(line.slice(6)) as ChatStreamFrame
         if (event.type === 'meta') handlers.onMeta?.(event.session_id)
+        else if (event.type === 'stage') handlers.onStage?.(event)
+        else if (event.type === 'usage') handlers.onUsage?.(event)
         else if (event.type === 'delta') handlers.onDelta?.(event.delta)
         else if (event.type === 'done') handlers.onDone?.(event.message_id)
         else if (event.type === 'error') handlers.onError?.(event)

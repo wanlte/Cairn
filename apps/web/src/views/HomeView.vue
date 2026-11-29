@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { AlertCircle, CheckCircle2, FileText, Info, LoaderCircle, MessagesSquare, Paperclip, Trash2 } from 'lucide-vue-next'
+import { AlertCircle, CheckCircle2, FileText, Info, LoaderCircle, MessagesSquare, Paperclip, Plus, Trash2 } from 'lucide-vue-next'
 import ChatComposer from '../components/ChatComposer.vue'
+import ChatProgressPanel from '../components/ChatProgressPanel.vue'
 import HistorySidebar from '../components/HistorySidebar.vue'
 import ResultCard from '../components/ResultCard.vue'
 import RightInsightPanel from '../components/RightInsightPanel.vue'
@@ -43,6 +44,11 @@ function filesOfMessage(message: { fileUids?: string[]; files?: UploadFileState[
     .map((uid) => workspace.state.files.find((file) => file.uid === uid))
     .filter((file): file is UploadFileState => Boolean(file))
 }
+
+function startNewChat(): void {
+  if (workspace.state.busy) return
+  workspace.reset()
+}
 </script>
 
 <template>
@@ -65,6 +71,14 @@ function filesOfMessage(message: { fileUids?: string[]; files?: UploadFileState[
         <div class="absolute left-0 top-3 min-[1400px]:hidden">
           <HistorySidebar />
         </div>
+        <button
+          type="button"
+          class="absolute right-0 top-3 flex items-center gap-1.5 rounded-full border border-[#e4e8f0] bg-white/85 px-3 py-1.5 text-[12px] font-semibold text-[#5b6478] shadow-sm transition-colors hover:border-brand/40 hover:text-brand disabled:cursor-not-allowed disabled:opacity-50"
+          :disabled="workspace.state.busy"
+          @click="startNewChat"
+        >
+          <Plus :size="14" /> 新建对话
+        </button>
 
         <div
           v-if="!workspace.hasStarted.value"
@@ -82,6 +96,8 @@ function filesOfMessage(message: { fileUids?: string[]; files?: UploadFileState[
       </div>
 
       <div ref="scrollArea" class="min-h-0 w-full flex-1 space-y-3 overflow-y-auto overscroll-contain py-3 pr-1">
+        <ChatProgressPanel v-if="workspace.state.busy" />
+
         <template v-if="workspace.state.messages.length">
           <div
             v-for="message in workspace.state.messages"
