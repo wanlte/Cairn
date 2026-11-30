@@ -47,6 +47,60 @@ def _score_signals(text: str) -> tuple[float, list[str]]:
     return round(min(1.0, sum(weight for _, weight in hits)), 2), [word for word, _ in hits]
 
 
+_EXPLANATIONS: tuple[tuple[str, str], ...] = (
+    ("其实我更想", "你把真实偏好放在了让步句里，容易被前面的客套带过去。"),
+    ("说出来有点", "这句话前面加了铺垫，可能不是你最直接的判断。"),
+    ("大家都觉得", "这里借用了多数人的看法，自己的判断还不够清楚。"),
+    ("别人都说", "这里借用了别人的看法，自己的判断还不够清楚。"),
+    ("按理说", "这是按常理推出来的说法，不等于你真的这么选。"),
+    ("照理", "这是按常理推出来的说法，不等于你真的这么选。"),
+    ("正常来说", "这是常规下的判断，你可能还有更具体的例外。"),
+    ("理性上", "你把理性判断和真实感受分开写了，值得再对一对。"),
+    ("情绪上", "你把理性判断和真实感受分开写了，值得再对一对。"),
+    ("应该", "这里用了“应该”，更像是外部期待而不是你的选择。"),
+    ("不得不", "这里用了“不得不”，你的选择空间可能比写出来的更大。"),
+    ("必须", "这里用了“必须”，可以再想想是不是真的没有别的选择。"),
+)
+
+_PROMPTS: tuple[tuple[str, str], ...] = (
+    ("其实我更想", "把“其实我更想”后面的话单独留下来，那可能是你真正的判断。"),
+    ("说出来有点", "去掉前面的铺垫，直接写出你最想说的那句。"),
+    ("大家都觉得", "先不看别人怎么想，你自己会怎么选？"),
+    ("别人都说", "先不看别人怎么想，你自己会怎么选？"),
+    ("按理说", "把“按理说”换成“我会”，这句话还成立吗？"),
+    ("照理", "把“照理”换成“我会”，这句话还成立吗？"),
+    ("正常来说", "补一个你自己的例外情况，看看结论会不会变。"),
+    ("理性上", "理性和感受不一致时，你更想按哪个来？"),
+    ("情绪上", "理性和感受不一致时，你更想按哪个来？"),
+    ("应该", "把“应该”换成“我愿意”，这句话还成立吗？"),
+    ("不得不", "如果这件事可以不做，你还会选它吗？"),
+    ("必须", "把“必须”换成“我选择”，再读一遍看看感觉。"),
+)
+
+
+def _match_message(patterns: tuple[tuple[str, str], ...], signals: list[str]) -> str:
+    for word, text in patterns:
+        if word in signals:
+            return text
+    return "这里的表达更像在说别人的期待，可以再写一遍你自己的判断。"
+
+
+def _excerpt(text: str, signals: list[str], limit: int = 120) -> str:
+    if not text:
+        return ""
+    if not signals:
+        return text[:limit]
+    positions = [text.find(word) for word in signals if text.find(word) >= 0]
+    if not positions:
+        return text[:limit]
+    start = max(0, min(positions) - 24)
+    end = min(len(text), max(positions) + 48)
+    raw = text[start:end].strip()
+    prefix = "…" if start > 0 else ""
+    suffix = "…" if end < len(text) or len(raw) > limit else ""
+    return f"{prefix}{raw[:limit]}{suffix}"
+
+
 class AnalysisService:
     async def detect_desirability(
         self,
@@ -57,9 +111,13 @@ class AnalysisService:
         """标记那些更像‘应该怎么说’而不是‘真实怎么想’的记录。"""
         results: list[DesirabilityFlagResponse] = []
         for fragment in fragments:
-            score, signals = _score_signals(_text_of(fragment.payload_json))
+            text = _text_of(fragment.payload_json)
+            score, signals = _score_signals(text)
             if not signals:
                 continue
+            excerpt = _excerpt(text, signals)
+            why = _match_message(_EXPLANATIONS, signals)
+            prompt = _match_message(_PROMPTS, signals)
             existing = (
                 await session.execute(
                     select(DesirabilityFlag).where(
@@ -85,7 +143,10 @@ class AnalysisService:
                     fragment_id=fragment.id,
                     score=score,
                     signals=signals,
-                    summary=f"这条记录里有 {len(signals)} 处‘应该怎么说’的痕迹，可以再想想真实想法。",
+                    summary=why,
+                    excerpt=excerpt,
+                    why=why,
+                    prompt=prompt,
                 )
             )
         await session.flush()
@@ -101,15 +162,35 @@ class AnalysisService:
                 .order_by(DesirabilityFlag.score.desc())
             )
         ).scalars().all()
-        return [
-            DesirabilityFlagResponse(
-                fragment_id=row.fragment_id,
-                score=float(row.score),
-                signals=row.signals_json or [],
-                summary=f"这条记录里有 {len(row.signals_json or [])} 处‘应该怎么说’的痕迹。",
+        if not rows:
+            return []
+        fragment_ids = [row.fragment_id for row in rows]
+        fragments = (
+            await session.execute(
+                select(Fragment).where(
+                    Fragment.user_id == user_id,
+                    Fragment.id.in_(fragment_ids),
+                )
             )
-            for row in rows
-        ]
+        ).scalars().all()
+        text_by_id = {fragment.id: _text_of(fragment.payload_json) for fragment in fragments}
+        results: list[DesirabilityFlagResponse] = []
+        for row in rows:
+            signals = row.signals_json or []
+            text = text_by_id.get(row.fragment_id, "")
+            why = _match_message(_EXPLANATIONS, signals)
+            results.append(
+                DesirabilityFlagResponse(
+                    fragment_id=row.fragment_id,
+                    score=float(row.score),
+                    signals=signals,
+                    summary=why,
+                    excerpt=_excerpt(text, signals),
+                    why=why,
+                    prompt=_match_message(_PROMPTS, signals),
+                )
+            )
+        return results
 
     async def submit_appeal(
         self,

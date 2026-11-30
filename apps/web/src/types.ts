@@ -118,6 +118,9 @@ export interface DesirabilityFlag {
   score: number
   signals: string[]
   summary: string
+  excerpt: string
+  why: string
+  prompt: string
 }
 
 export interface EvidenceChain {

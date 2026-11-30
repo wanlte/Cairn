@@ -348,6 +348,9 @@ class DesirabilityFlagResponse(BaseModel):
     score: float
     signals: list[str]
     summary: str
+    excerpt: str = ""
+    why: str = ""
+    prompt: str = ""
 
 
 class EvidenceStep(BaseModel):

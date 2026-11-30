@@ -89,10 +89,10 @@ function renderScene(report: StoryReport, mode: 'app' | 'export', active: boolea
   return `
   <section class="report-scene ${active ? 'active' : ''}" data-report-id="${escapeHtml(report.id)}">
     <nav class="rail">
-      <a href="#events-${report.id}" data-chapter-link="events-${report.id}">发生了什么</a>
-      <a href="#thinking-${report.id}" data-chapter-link="thinking-${report.id}">当时怎么想</a>
-      <a href="#changes-${report.id}" data-chapter-link="changes-${report.id}">想法的变化</a>
-      <a href="#actions-${report.id}" data-chapter-link="actions-${report.id}">下一步</a>
+      <button type="button" data-chapter-link="events-${report.id}" class="active">发生了什么</button>
+      <button type="button" data-chapter-link="thinking-${report.id}">当时怎么想</button>
+      <button type="button" data-chapter-link="changes-${report.id}">想法的变化</button>
+      <button type="button" data-chapter-link="actions-${report.id}">下一步</button>
     </nav>
 
     <section id="events-${report.id}" class="chapter reveal">

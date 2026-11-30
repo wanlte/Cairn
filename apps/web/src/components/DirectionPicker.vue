@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { Check, ChevronDown, Plus, Sparkles, Trash2, X } from 'lucide-vue-next'
 import { workspace } from '../stores/workspace'
 import { DIRECTION_LABELS, DIRECTION_OPTIONS } from '../utils/direction'
@@ -7,8 +7,39 @@ import type { DirectionKey } from '../types'
 
 const open = ref(false)
 const root = ref<HTMLElement | null>(null)
+const panel = ref<HTMLElement | null>(null)
+const panelStyle = ref<Record<string, string>>({})
 const newLabel = ref('')
 const newText = ref('')
+
+const PANEL_WIDTH = 380
+const PANEL_MAX_HEIGHT = 420
+
+function positionPanel(): void {
+  const trigger = root.value?.querySelector('button')
+  if (!trigger) return
+  const rect = trigger.getBoundingClientRect()
+  const width = Math.min(PANEL_WIDTH, window.innerWidth - 24)
+  const left = Math.max(12, Math.min(rect.left, window.innerWidth - width - 12))
+  const maxHeight = Math.min(PANEL_MAX_HEIGHT, window.innerHeight - 24)
+  const above = rect.top - 8
+  const below = window.innerHeight - rect.bottom - 8
+  const top = above >= Math.min(240, maxHeight) || above >= below
+    ? Math.max(12, rect.top - maxHeight - 8)
+    : Math.min(window.innerHeight - maxHeight - 12, rect.bottom + 8)
+  panelStyle.value = {
+    top: `${top}px`,
+    left: `${left}px`,
+    width: `${width}px`,
+    maxHeight: `${maxHeight}px`,
+  }
+}
+
+watch(open, async (value) => {
+  if (!value) return
+  await nextTick()
+  positionPanel()
+})
 
 const sortedPrompts = computed(() => {
   const current = workspace.state.direction
@@ -38,11 +69,26 @@ function selectPrompt(id: string): void {
 }
 
 function onDocumentClick(event: MouseEvent): void {
-  if (open.value && root.value && !root.value.contains(event.target as Node)) open.value = false
+  if (!open.value) return
+  const target = event.target as Node
+  if (root.value?.contains(target) || panel.value?.contains(target)) return
+  open.value = false
 }
 
-onMounted(() => document.addEventListener('click', onDocumentClick))
-onUnmounted(() => document.removeEventListener('click', onDocumentClick))
+function onViewportChange(): void {
+  if (open.value) positionPanel()
+}
+
+onMounted(() => {
+  document.addEventListener('click', onDocumentClick)
+  window.addEventListener('resize', onViewportChange)
+  window.addEventListener('scroll', onViewportChange, true)
+})
+onUnmounted(() => {
+  document.removeEventListener('click', onDocumentClick)
+  window.removeEventListener('resize', onViewportChange)
+  window.removeEventListener('scroll', onViewportChange, true)
+})
 
 function choose(key: DirectionKey): void {
   // 再点一次已选方向就取消，回到自由提问（方向完全可选）
@@ -77,10 +123,14 @@ const chipText = computed(() => {
       {{ workspace.state.recommendReason }}
     </p>
 
-    <div
-      v-if="open"
-      class="absolute bottom-full left-0 z-50 mb-2 max-h-[420px] w-[min(92vw,380px)] overflow-y-auto rounded-[16px] border border-[#e4e8f0] bg-white p-3 shadow-xl animate-fade-up"
-    >
+    <Teleport to="body">
+      <div v-if="open" class="fixed inset-0 z-40 bg-[#172033]/20 backdrop-blur-[2px]" @click="open = false"></div>
+      <div
+        v-if="open"
+        ref="panel"
+        :style="panelStyle"
+        class="fixed z-50 overflow-y-auto rounded-[16px] border border-[#e4e8f0] bg-white p-3 shadow-[0_24px_70px_rgba(23,32,51,.22)] animate-fade-up"
+      >
       <div class="mb-2 flex items-center justify-between">
         <p class="text-[12px] font-semibold text-ink">方向与提示词 · 都是可选的</p>
         <button
@@ -177,6 +227,7 @@ const chipText = computed(() => {
           </button>
         </div>
       </div>
-    </div>
+      </div>
+    </Teleport>
   </div>
 </template>

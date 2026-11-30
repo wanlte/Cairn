@@ -117,17 +117,23 @@ defineExpose({ choose })
             <h2 class="text-[16px] font-semibold text-ink">我是不是在说“应该说的话”</h2>
             <p class="mt-1 text-[12px] text-muted">这些记录里有些“应该怎么说”的痕迹，值得再想想真实想法。</p>
           </div>
-          <span class="badge amber">{{ flags.length }} 条</span>
+          <span class="badge amber">{{ flags.length }} 段</span>
         </div>
         <div v-if="flags.length" class="list">
           <div v-for="flag in flags" :key="flag.fragment_id" class="list-item">
-            <div class="flex items-center gap-2">
-              <span class="badge amber">痕迹强度 {{ Math.round(flag.score * 100) }}%</span>
-              <span class="text-[11px] text-muted">记录 #{{ flag.fragment_id }}</span>
-            </div>
-            <p class="mt-2 text-[13px] text-ink">{{ flag.summary }}</p>
-            <div class="evidence">
-              <span v-for="signal in flag.signals" :key="signal">{{ signal }}</span>
+            <blockquote class="rounded-[12px] border-l-[3px] border-[#b07a4a] bg-[#fcfaf7] px-3.5 py-2.5 text-[13px] leading-relaxed text-ink">
+              {{ flag.excerpt || flag.summary }}
+            </blockquote>
+            <p class="mt-2.5 flex items-start gap-1.5 text-[12px] leading-relaxed text-[#7a6a5c]">
+              <span class="mt-0.5 shrink-0 font-semibold text-[#b07a4a]">为什么提示</span>
+              <span>{{ flag.why }}</span>
+            </p>
+            <p class="mt-2 flex items-start gap-1.5 rounded-[11px] bg-[#eef0ff] px-3 py-2 text-[12px] leading-relaxed text-[#4f46e5]">
+              <span class="mt-0.5 shrink-0 font-semibold">可以想想</span>
+              <span>{{ flag.prompt }}</span>
+            </p>
+            <div class="mt-2 flex flex-wrap gap-1.5 text-[10px] text-[#9aa2b4]">
+              <span>命中：{{ flag.signals.join('、') }}</span>
             </div>
           </div>
         </div>

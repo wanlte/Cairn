@@ -28,8 +28,8 @@ button { font: inherit; cursor: pointer; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
 .chip { padding: 5px 11px; border-radius: 999px; background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.24); font-size: 12px; }
 .rail { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 20px 0 16px; }
-.rail a { text-align: center; padding: 10px 6px; border-radius: 14px; background: rgba(255,255,255,.8); border: 1px solid #eef0f6; color: #667085; font-size: 12px; text-decoration: none; transition: all .2s ease; }
-.rail a:hover, .rail a.active { color: #4f46e5; border-color: rgba(79,70,229,.35); box-shadow: 0 10px 28px rgba(79,70,229,.1); transform: translateY(-2px); }
+.rail button { text-align: center; padding: 10px 6px; border-radius: 14px; background: rgba(255,255,255,.8); border: 1px solid #eef0f6; color: #667085; font-size: 12px; text-decoration: none; transition: all .2s ease; }
+.rail button:hover, .rail button.active { color: #4f46e5; border-color: rgba(79,70,229,.35); box-shadow: 0 10px 28px rgba(79,70,229,.1); transform: translateY(-2px); }
 .report-scene { display: none; }
 .report-scene.active { display: block; }
 .chapter { scroll-margin-top: 20px; margin-top: 18px; border-radius: 22px; padding: 24px; background: rgba(255,255,255,.88); border: 1px solid rgba(255,255,255,.92); box-shadow: 0 18px 48px rgba(23,32,51,.07); backdrop-filter: blur(12px); }
@@ -105,7 +105,7 @@ export const interactiveReportScript = `
     for (var key in payload) message[key] = payload[key];
     window.parent.postMessage(message, '*');
   }
-  function all(selector) { return Array.prototype.slice.call(document.querySelectorAll(selector)); }
+  function all(selector, root) { return Array.prototype.slice.call((root || document).querySelectorAll(selector)); }
   function byId(id) { return document.getElementById(id); }
   function reportOf(id) {
     for (var i = 0; i < reports.length; i++) if (reports[i].id === Number(id)) return reports[i];
@@ -133,8 +133,10 @@ export const interactiveReportScript = `
       chip.textContent = topic.label + ' · ' + topic.count;
       chips.appendChild(chip);
     });
-    var firstFilter = document.querySelector('.report-scene[data-report-id="' + report.id + '"] [data-topic-button]');
+    var scene = document.querySelector('.report-scene[data-report-id="' + report.id + '"]');
+    var firstFilter = scene && scene.querySelector('[data-topic-button]');
     if (firstFilter) filterTopic('全部', firstFilter);
+    revealInScene(scene);
     updateActions(report.id);
     setHeight();
   }
@@ -172,6 +174,10 @@ export const interactiveReportScript = `
     var card = button.closest('.action-item');
     if (card) card.classList.toggle('done', done);
   }
+  function revealInScene(scene) {
+    if (!scene) return;
+    all('.reveal', scene).forEach(function (item) { item.classList.add('is-visible'); });
+  }
   function initReveal() {
     var elements = all('.reveal');
     if (!('IntersectionObserver' in window)) {
@@ -184,6 +190,8 @@ export const interactiveReportScript = `
       });
     }, { threshold: 0.12 });
     elements.forEach(function (item) { observer.observe(item); });
+    var activeScene = document.querySelector('.report-scene.active');
+    if (activeScene) revealInScene(activeScene);
   }
   function initChapters() {
     if (!('IntersectionObserver' in window)) return;
@@ -197,6 +205,8 @@ export const interactiveReportScript = `
   }
   function onClick(event) {
     var target = event.target;
+    var chapterLink = target.closest('[data-chapter-link]');
+    if (chapterLink) { activateChapter(chapterLink); return; }
     var topicButton = target.closest('[data-topic-button]');
     if (topicButton) { filterTopic(topicButton.getAttribute('data-topic-button'), topicButton); return; }
     var switchButton = target.closest('[data-report-switch]');
@@ -232,6 +242,17 @@ export const interactiveReportScript = `
     var scrollable = document.documentElement.scrollHeight - window.innerHeight;
     var percent = scrollable > 0 ? Math.min(100, Math.round((window.scrollY / scrollable) * 100)) : 100;
     byId('progress-bar').style.width = percent + '%';
+  }
+  function activateChapter(link) {
+    var id = link.getAttribute('data-chapter-link');
+    var scene = link.closest('.report-scene');
+    var chapter = scene && byId(id);
+    if (!chapter) return;
+    all('[data-chapter-link]').forEach(function (item) { item.classList.toggle('active', item === link); });
+    revealInScene(scene);
+    chapter.classList.add('is-visible');
+    chapter.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setHeight();
   }
   document.addEventListener('click', onClick);
   window.addEventListener('message', onMessage);

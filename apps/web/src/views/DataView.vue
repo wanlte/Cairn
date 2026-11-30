@@ -107,7 +107,7 @@ const recommendations = computed<Recommendation[]>(() => {
     list.push({ label: '补一条“如果当时……”', key: 'counterfactual', why: '有几处证据还不够确定' })
   }
   if (flags.value.length) {
-    list.push({ label: '看看表达提醒', key: 'desirability', why: `发现了 ${flags.value.length} 处“应该怎么说”的痕迹` })
+    list.push({ label: '看看这几段表达', key: 'desirability', why: `有 ${flags.value.length} 段记录里的说法值得再想想` })
   }
   if (curve.value.total_snapshots < 2) {
     list.push({ label: '生成复盘', key: 'plan', why: '再攒一次画像，就能看出变化' })
@@ -231,8 +231,8 @@ onMounted(load)
                 <span class="font-semibold text-ink">{{ lowPrecisionCount }} 条</span>
               </p>
               <p class="flex justify-between rounded-[12px] bg-[#f8fafc] px-3.5 py-2.5">
-                <span class="text-muted">“应该怎么说”的痕迹</span>
-                <span class="font-semibold text-ink">{{ flags.length }} 条</span>
+                <span class="text-muted">值得再想想的表达</span>
+                <span class="font-semibold text-ink">{{ flags.length }} 段</span>
               </p>
             </div>
             <div class="mt-4 border-t border-[#eef0f6] pt-3">

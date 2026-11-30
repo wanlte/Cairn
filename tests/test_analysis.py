@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from sqlalchemy import select
 
-from apps.api.analysis.service import _score_signals, analysis_service
+from apps.api.analysis.service import _excerpt, _score_signals, analysis_service
 from apps.api.db.models.extraction import ExtractionRun, Fragment
 from apps.api.db.models.ingestion import RawConversation, TurnPair
 from apps.api.db.models.review import ReviewItem, ReviewReport
@@ -111,6 +111,16 @@ def test_score_signals_detects_social_desirability():
     assert "大家都觉得" in signals
 
 
+def test_excerpt_centers_on_signal_and_handles_empty_text():
+    text = "先说一句铺垫，其实我更想做研究，但大家都觉得应该先赚钱，后面还有很多内容，如果再往前追溯可能还有别的判断。"
+    excerpt = _excerpt(text, ["大家都觉得"], limit=40)
+
+    assert "大家都觉得" in excerpt
+    assert "…" in excerpt
+    assert len(excerpt) <= 42
+    assert _excerpt("", ["应该"]) == ""
+
+
 async def test_desirability_is_detected_and_exposed(client, db_session):
     headers, user_id, fragment, _item = await seed_item(
         client,
@@ -123,9 +133,17 @@ async def test_desirability_is_detected_and_exposed(client, db_session):
     assert len(flags) == 1
     assert flags[0].score > 0
 
+    assert flags[0].excerpt
+    assert flags[0].why
+    assert flags[0].prompt
+
     response = await client.get("/api/v1/analysis/desirability", headers=headers)
     assert response.status_code == 200
-    assert any(row["fragment_id"] == fragment.id for row in response.json())
+    row = next(item for item in response.json() if item["fragment_id"] == fragment.id)
+    assert "大家都觉得" in row["excerpt"]
+    assert row["why"]
+    assert "其实我更想" in row["prompt"]
+    assert "痕迹" not in row["summary"]
 
 
 async def test_appeal_goes_through_review_loop(client, db_session):

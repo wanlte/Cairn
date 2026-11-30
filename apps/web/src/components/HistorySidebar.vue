@@ -1,19 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import {
-  Archive,
-  ArchiveRestore,
-  Check,
-  Inbox,
-  LoaderCircle,
-  Pin,
-  Settings2,
-  Trash2,
-  X,
-} from 'lucide-vue-next'
+import { Archive, Check, Inbox, LoaderCircle, Settings2, X } from 'lucide-vue-next'
 import { workspace } from '../stores/workspace'
 import type { WorkspaceTaskResponse } from '../api/client'
 import DeleteConfirmDialog from './DeleteConfirmDialog.vue'
+import HistoryItem from './HistoryItem.vue'
 
 const props = withDefaults(defineProps<{ inline?: boolean }>(), { inline: false })
 
@@ -26,22 +17,6 @@ const deleting = ref(false)
 
 const history = computed(() => workspace.state.history)
 const isArchived = computed(() => workspace.state.historyArchived)
-
-function titleOf(task: WorkspaceTaskResponse): string {
-  const text = (task.user_message || '').trim()
-  if (!text) return '一次对话'
-  return text.length > 24 ? `${text.slice(0, 24)}…` : text
-}
-
-function timeOf(value?: string | null): string {
-  if (!value) return ''
-  const date = new Date(value)
-  return `${date.getMonth() + 1}/${date.getDate()} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
-}
-
-function kindOf(task: WorkspaceTaskResponse): string {
-  return task.intent === 'free' ? '聊天' : task.intent === 'growth' ? '画像' : '复盘'
-}
 
 function toggleSidebar(): void {
   open.value = !open.value
@@ -80,6 +55,10 @@ function toggleSelect(taskId: string): void {
   const index = selected.value.indexOf(taskId)
   if (index >= 0) selected.value.splice(index, 1)
   else selected.value.push(taskId)
+}
+
+function toggleArchive(task: WorkspaceTaskResponse): void {
+  void workspace.archiveTask(task.task_id, !task.archived)
 }
 
 async function applyTidy(archived: boolean): Promise<void> {
@@ -176,61 +155,18 @@ async function confirmDelete(keepProfile: boolean): Promise<void> {
         <div v-else-if="!history.length" class="px-3 py-10 text-center text-[12px] leading-relaxed text-muted">
           {{ isArchived ? '归档还是空的。整理时把不常用的对话放进来。' : '还没有历史对话，聊过几次后就会出现在这里。' }}
         </div>
-        <div
-          v-else
+        <HistoryItem
           v-for="task in history"
           :key="task.task_id"
-          class="history-item"
-          :class="tidyMode && selected.includes(task.task_id) ? 'selected' : ''"
-          @click="pick(task)"
-        >
-          <button
-            v-if="tidyMode"
-            type="button"
-            class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border"
-            :class="selected.includes(task.task_id) ? 'border-brand bg-brand text-white' : 'border-[#cfd5e2]'"
-            @click.stop="toggleSelect(task.task_id)"
-          >
-            <Check v-if="selected.includes(task.task_id)" :size="10" />
-          </button>
-          <div class="min-w-0 flex-1">
-            <p class="truncate text-[12px] font-medium text-ink">{{ titleOf(task) }}</p>
-            <div class="mt-1 flex items-center gap-1.5 text-[10px] text-muted">
-              <span>{{ timeOf(task.created_at) }}</span>
-              <span class="rounded-full bg-[#eef0ff] px-1.5 py-0.5 text-brand">{{ kindOf(task) }}</span>
-              <span v-if="task.pinned" class="flex items-center gap-0.5 text-[#b45309]"><Pin :size="9" /> 置顶</span>
-              <span v-if="task.archived" class="text-muted">已归档</span>
-              <span v-else-if="task.stage === 'DONE'" class="text-[#0f766e]">已完成</span>
-            </div>
-          </div>
-          <div v-if="!tidyMode" class="flex shrink-0 items-center gap-0.5">
-            <button
-              type="button"
-              class="icon-btn small"
-              :title="task.pinned ? '取消置顶' : '置顶这次对话'"
-              @click.stop="workspace.togglePin(task.task_id)"
-            >
-              <Pin :size="13" :class="task.pinned ? 'text-[#b45309]' : ''" :fill="task.pinned ? 'currentColor' : 'none'" />
-            </button>
-            <button
-              type="button"
-              class="icon-btn small"
-              :title="task.archived ? '恢复对话' : '归档对话'"
-              @click.stop="task.archived ? workspace.archiveTask(task.task_id, false) : workspace.archiveTask(task.task_id, true)"
-            >
-              <ArchiveRestore v-if="task.archived" :size="13" />
-              <Archive v-else :size="13" />
-            </button>
-            <button
-              type="button"
-              class="icon-btn small delete"
-              title="删除这条对话"
-              @click.stop="deleteTarget = task"
-            >
-              <Trash2 :size="13" />
-            </button>
-          </div>
-        </div>
+          :task="task"
+          :tidy-mode="tidyMode"
+          :selected="selected.includes(task.task_id)"
+          @open="pick"
+          @toggle-select="toggleSelect"
+          @toggle-pin="workspace.togglePin"
+          @toggle-archive="toggleArchive"
+          @delete="deleteTarget = $event"
+        />
       </div>
     </aside>
 
@@ -271,12 +207,6 @@ async function confirmDelete(keepProfile: boolean): Promise<void> {
   background: #4F46E5; padding: 4px 10px; font-size: 11px; font-weight: 600; color: #fff;
 }
 .mini-btn:disabled { opacity: .4; }
-.history-item {
-  display: flex; align-items: center; gap: 8px; cursor: pointer;
-  border-radius: 12px; padding: 10px 10px; transition: background .15s;
-}
-.history-item:hover { background: #f7f8fc; }
-.history-item.selected { background: rgba(79,70,229,.08); }
 .history-panel {
   position: absolute; left: 0; top: 44px; z-index: 45;
   display: flex; height: 520px; max-height: 70vh; width: 320px; max-width: 88vw;
