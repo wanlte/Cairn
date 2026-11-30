@@ -58,3 +58,10 @@ eval/resume_real_evaluation.py
 /Cairn_新手面试题库.md
 callflow_report.html
 scenario_flows.html
+
+# 宣传视频制作素材（分镜/旁白/字幕/封面/演示数据，不入库）
+/promo-video/
+architecture.html
+
+# 本地运维速查文档（含个人服务器与部署信息，不入库）
+/docs/UPDATE_BACKUP_DEPLOY.md
