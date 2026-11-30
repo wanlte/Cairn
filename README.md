@@ -1,31 +1,100 @@
 # Cairn
 
-多平台 AI 对话复盘与成长档案系统（个人开源项目）。
+面向个人的 AI 对话复盘与成长档案系统。
 
-## 状态
-M0 至 M8 完成：Compose 基础设施、配置/日志/request_id、异步 DB+迁移、JWT 鉴权、统一错误体；M1 模型网关含 Provider 薄适配、能力矩阵、降级链、限流熔断、密钥环境变量/加密凭证双模式与计量；M2 摄入管道含 Markdown/DeepSeek ZIP 采集、归一化、去重、预览与纠错；M3 抽取服务含版本化 prompt、单次调用四类碎片、知识点合并、失败记录与 SSE 进度；M4 复盘引擎含五段式报告、证据约束、UNVERIFIED 强制、行动项与逐条反馈；M5 画像引擎含五组维度、增量快照、证据引用、用户修正继承与画像 diff；M6 检索服务含 OpenAI 兼容 embedding、pgvector HNSW、中文 BM25、RRF 融合、Rerank、组合过滤与画像感知问答；M7 前端含 Vue 3 + Vite + TS 五页、SSE 进度、摄入纠错、逐条反馈、画像修正、问答来源与凭证/用量面板；M8 评测含抽取字段准确率、复盘一致率、Recall@5 API 与合成标签集，并补齐 MIT 许可证、架构/采集/评测说明。
-注意：`eval/labels/` 根目录为合成标签，仅验证评测管线；`eval/labels/human/` 为 samples 真实对话标注集（AI 辅助标注，未人工双标），首轮真实 Provider 运行结果见 `docs/EVAL_REPORT.md`。
-M9 行动项闭环已补全：行动项状态、验证备注、跨报告列表、重开、复盘/画像 Markdown 导出与前端按钮。
-M10 对话式工作区已上线：前端收敛为单一对话首页（顶部仅「对话 / 画像」切换），支持多文件拖拽上传、自动推荐复盘方向、模型快速通道与临时密钥；后端引入 LangGraph + LangChain 多 Agent 协作（整理师 / 复盘师 / 画像师 / 问答教练 / 审核员），LangGraph 仅作编排器，所有模型调用统一经自定义适配器回到 `ModelGateway.complete()`，保留能力矩阵、降级链、限流熔断与计量。临时密钥单次使用、不落库、不回显。
-M11 平台化底座已上线：API key 与 scope、授权同意、双人关系授权、审计日志；输入层新增多源导入、样本覆盖度体检、反事实补录与时间线对齐；分析层新增证据链、置信区间、冲突结论、申诉闭环、社会赞许性检测、画像漂移与关系图谱；规划层新增可行性压测、失败预演、两分钟版、If-then、目标冲突、失败归因与周回填；形态扩展新增情景模拟、决策代理、每日一问、三格式导出、开放 API 与双人授权分析。
+你可以把聊天记录、分享链接、文件和临时想法直接交给 Cairn。它会先理解你的意图：普通聊天就正常回答；想复盘时再走证据整理、复盘、画像和审核；想记录和修正自己时，直接更新成长画像。结果不只是一篇报告，还包括可追溯的证据、长期画像、变化曲线、下一步行动和可离线打开的 HTML 卡片。
 
-M12 评测体系已上线：后端 `/api/v1/metrics` 提供系统、AI 质量、成本、用户行为、价值、安全六维指标，以「快/准」为顶层双轴——延迟 P50/P95 来自请求日志与模型计量，证据命中率、schema 通过率、申诉改判率、画像稳定性来自复盘与画像表；前端「评测」页分「内部诊断」和「对外价值」两层视图，用图表呈现延迟/成本趋势、速度-质量四象限、功能渗透与用户旅程。关键动作会自动埋点，事实准确度先自动计算，人工标注集后续补充。
-M13 对话体验修正：纯文字输入不再需要先上传文件——无文件时自动走轻量对话链路（整理师 + 问答教练），跳过复盘/画像/审核节点，直接给出问答卡片，可以像普通聊天一样连续追问；有文件时仍走完整的证据分析链路与确认闸门。同时修复了前端 `customDirection/credentialId/temporaryKey` 与后端下划线字段不匹配导致提示词与凭证丢失的问题，以及多轮问答卡片互相覆盖的问题。
-M14 对话历史：任务落库时保存用户首条消息作为标题，新增 `GET /api/v1/workspace/tasks` 历史列表与 `/tasks/{key}/history` 回放 API；点击历史条目即可恢复当时的用户消息、Agent 气泡与结果卡片，并可直接在该上下文继续追问或复盘。迁移前创建的历史任务显示为「一次对话」。
-M15 历史侧边栏与可选方向：历史对话移到对话页左侧栏，支持点选、置顶/取消置顶、单条归档/恢复，以及「整理」模式批量归档；列表分「进行中 / 归档」两视图，置顶优先排序。方向不再必选，收进「方向与提示词」合并块里，默认「不设方向」，选中后再点一次即取消，不选时由系统自行判断。
-M16 删除能力：复盘报告与对话记录都可删除，弹窗让你选择是否保留由这条记录得出的画像结论；不保留时复用 `user_corrected` + `is_deleted` 机制废弃相关画像 claim，避免下次生成时复活。
-M17 按意图对话：系统不再因为上传过文件或链接就把每句话都做成复盘。每轮先由模型判断真实意图——问「你是什么」会正常自我介绍，粘贴链接会先安全抓取正文再回答；自由对话即使带附件也只把内容摄入为可追问记忆，不跑复盘师和确认闸门。想改画像时可直接说「记住我在做 AI 产品」「把老师那条删掉」，系统会把自述转成画像条目变更（标记为用户修正，后续生成不会覆盖），并在对话里给出更新结果。抓不到链接内容时会明确提示粘贴正文，不会假装分析。
+## 目录
 
-M18 核心对话体验：无附件时直接走 `POST /api/v1/workspace/chat`，一次模型调用即开始逐字流式输出，首字不再等待四节点编排和整段结果；前端按帧即时渲染并显示打字光标，同一会话保留最近 12 条往来用于追问上下文。改画像、生成清单等明确任务以及有历史证据的复盘仍自动转回原 `/tasks` 链路，附件场景完全不变。聊天会话以 `task_key` 作为 session_id 落在 `chat_messages`，自动出现在历史侧栏，点开后可直接继续追问；后续在同一会话里继续上传材料会直接摄入当前会话并成为可追问记忆，不会另开一条历史。断连或异常时已生成的部分回答也会保留。共享限流器让 QPS、并发与熔断状态跨请求生效。
+- [当前能力](#当前能力)
+- [技术栈](#技术栈)
+- [快速开始](#快速开始)
+- [日常使用](#日常使用)
+- [测试与检查](#测试与检查)
+- [生产部署与更新](#生产部署与更新)
+- [常见问题](#常见问题)
+- [项目结构](#项目结构)
+- [文档索引](#文档索引)
+- [数据与隐私](#数据与隐私)
+- [许可证](#许可证)
 
-真实评测首轮已跑（2026-11-24，DeepSeek 真实 Provider）：从 samples 真实对话自建 human 标注集并全链路运行，检索 Recall@5 100%（BM25）、抽取字段准确率 43.1%、复盘一致率 60%（覆盖 5/30）；失败主因是自由文本精确匹配口径与复盘判断覆盖不足，详见 `docs/EVAL_REPORT.md`。下一步：自由文本字段改语义匹配、约束枚举词表、提升复盘 judgment 覆盖、接入真实 embedding Provider，补人工双标后重跑。
+## 当前能力
+
+### 对话工作区
+
+- 纯文字输入直接走轻量流式聊天链路，不需要先上传文件。
+- 自动判断意图：普通聊天、自我介绍、链接阅读、复盘请求、画像修改、行动清单等。
+- 无附件时逐字流式输出，异常或断连时保留已生成内容。
+- 有附件时走完整证据分析链路：整理师、复盘师、画像师、问答教练、审核员协作。
+- 支持多文件拖拽上传、链接安全抓取、临时密钥和已保存凭证。
+- 助手回复中的 HTML 产物会自动识别为可预览、可下载的成品卡片；聊天区只显示自然摘要。
+- 每条助手气泡底部显示步骤、耗时、调用次数、token 和成本，不再用独立过程面板。
+- 历史对话保存在左侧栏，支持继续追问、置顶、单条归档/恢复、整理模式批量归档，以及删除。
+
+### 画像与报告
+
+- 画像包含身份背景、认知风格、注意力轨迹、高频陷阱、成长信号五组维度。
+- 支持增量快照、证据引用、用户修正继承、画像比较与 Markdown 导出。
+- 新增暖色卡片风画像 HTML：应用内预览，支持 `?period=` 指定周期，`?demo=1` 查看模板，可下载单文件离线 HTML。
+- 复盘报告采用五段式结构，带证据约束、UNVERIFIED 标记、行动项与逐条反馈。
+- 报告支持可视化互动视图，章节切换不依赖脆弱的锚点导航，应用内与离线 HTML 表现一致。
+
+### 数据页
+
+数据页不再是功能入口堆叠，而是围绕四个问题组织：
+
+1. 我现在有什么数据？
+2. 数据够不够用？
+3. 最近发生了什么变化？
+4. 我下一步该做什么？
+
+原有的能力退居幕后，收在「更多工具」里，包括：
+
+- 多源导入
+- 记录够不够
+- 补一条“如果当时……”
+- 最近发生了什么
+- 我是不是在说“应该说的话”
+- 我的想法怎么变了
+- 人和主题的关系
+- 接下来做什么
+
+其中「表达提醒」保留关键词检测，但展示的是命中原话、为什么被标记，以及可操作的反思引导，不再展示“痕迹强度”和内部记录编号。
+
+### 实验室与平台能力
+
+- 情景模拟、决策代理、每日一问、双人授权分析。
+- API key 与 scope、授权同意、双人关系授权、审计日志。
+- 账号设置中可以创建、确认、授权和撤销双人关系；实验室页只选择已授权关系，不再让用户填写内部 `pair_id`。
+- 双人分析会校验双方授权方向，关系状态和响应字段也已与平台接口对齐。
+
+### 评测
+
+- `/api/v1/metrics` 提供系统、AI 质量、成本、用户行为、价值、安全六维指标。
+- 前端保留评测路由，但不再放在主导航中，可从用户菜单的高级入口进入。
+- 仓库内只保留合成标签，用于验证评测管线；真实语料、人工标注、运行结果和真实评测脚本不提交。
+
+### 近期变更
+
+- `98b88b6`：表达提醒改为原话、原因和反思引导；复盘章节切换不再白屏；方向与提示词面板加遮罩；历史列表重做为两行卡片。
+- `15126d1`：聊天 HTML 成品卡片与气泡统计；数据页四问结果化；账号设置中的授权关系管理；双人授权校验修复。
+
+## 技术栈
+
+| 层 | 技术 |
+|---|---|
+| 后端 | Python 3.11+, FastAPI, SQLAlchemy asyncio, Alembic, Redis, LangGraph, LangChain |
+| 数据库 | PostgreSQL 16 + pgvector，BM25 与 RRF 混合检索 |
+| 前端 | Vue 3, TypeScript, Vite 5, Tailwind CSS 3, vue-router, lucide-vue-next, vue-echarts |
+| 部署 | Docker Compose, Nginx, uvicorn |
+
+模型调用统一经 `ModelGateway.complete()`，保留能力矩阵、降级链、限流熔断和计量。
 
 ## 快速开始
-> 上线部署（阿里云）：见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)，配套 `docker-compose.prod.yml` 与 `scripts/deploy.sh`。
 
 前置：Python 3.11+、uv、Docker Desktop、Node.js 20+、Git。
 
-首次准备：
+### 1. 准备环境
 
 ```powershell
 cd f:/work/Cairn
@@ -35,16 +104,18 @@ docker compose up -d
 .venv/Scripts/python.exe -m alembic upgrade head
 ```
 
-> Windows 上 `uv run pytest` / `uv run uvicorn` 可能触发 `uv trampoline failed to canonicalize script path`。这是 uv 的 console-script launcher 问题，不影响项目；请统一用上面的 `.venv/Scripts/python.exe -m ...` 方式。macOS/Linux 把路径换成 `.venv/bin/python`。
+macOS / Linux 把 `.venv/Scripts/python.exe` 换成 `.venv/bin/python`。
 
-启动后端（终端 1）：
+> Windows 上 `uv run pytest` / `uv run uvicorn` 可能触发 `uv trampoline failed to canonicalize script path`。这是 uv console-script launcher 的问题，不影响项目；统一使用 `.venv/Scripts/python.exe -m ...` 即可。
+
+### 2. 启动后端
 
 ```powershell
 cd f:/work/Cairn
 .venv/Scripts/python.exe -m uvicorn apps.api.main:create_app --factory --reload --host 127.0.0.1 --port 8000
 ```
 
-启动前端（终端 2）：
+### 3. 启动前端
 
 ```powershell
 cd f:/work/Cairn/apps/web
@@ -52,23 +123,219 @@ npm install
 npm run dev
 ```
 
-打开：
+### 4. 打开应用
 
 - 前端：http://127.0.0.1:5173
 - API 文档：http://127.0.0.1:8000/docs
 - 健康检查：http://127.0.0.1:8000/api/v1/health
 
-真实模型调用前，在 `.env` 里配置至少一个 `*_API_KEY`，或在对话首页右上角的模型快速通道里选择已保存凭证、临时密钥；不要提交 `.env`。
+启动顺序很重要：先启动 Docker 基础设施，再启动后端。后端 `/health` 不查数据库，所以数据库没起来时，`health` 仍可能返回 ok，但页面数据请求会失败。
 
-使用方式：直接说你想做的事即可。系统每轮会自动判断意图：普通聊天、问「你是什么」、贴一个分享链接、明确要「本周复盘/项目复盘/更新画像」，或说「记住我是…」「把这条画像删掉」。方向和提示词都是可选的弱提示，不设也能聊；附件发送后会清空，不会在后续每轮被重复提交。粘贴链接时后端会安全抓取正文（拒绝私网地址，限制大小与超时），抓不到会提示你贴正文。明确要复盘时由整理师、复盘师、画像师、问答教练、审核员依次协作，结果需要你确认后才会正式保存；聊天和改画像则即时完成，不需要确认闸门。顶部切换到「画像」可查看、修正、比较与导出成长画像，切换到「报告」可查看带可视化的完整复盘记录。
+真实模型调用前，在 `.env` 里配置至少一个 `*_API_KEY`，或在对话页的凭证入口使用已保存凭证或临时密钥。不要提交 `.env`。
 
-测试：
+## 日常使用
+
+直接说你想做的事即可：
+
+```text
+本周复盘一下
+帮我整理这段聊天，看看我在纠结什么
+记住我在做 AI 产品
+把老师那条画像删掉
+生成一个两分钟版汇报
+我和她这段关系能不能做双人分析
+```
+
+系统会自动判断意图：
+
+- 普通聊天：直接流式回答。
+- 明确复盘：走整理师、复盘师、画像师、问答教练、审核员链路，结果需要确认后保存。
+- 修改画像：即时更新，并标记为用户修正，后续生成不会覆盖。
+- 加附件：文件作为可追问记忆摄入，不会每轮重复提交。
+- 贴链接：后端安全抓取正文，拒绝私网地址，限制大小和超时；抓不到会提示粘贴正文。
+
+方向与提示词都是可选的弱提示，不设也能聊。选中方向后再点一次会取消。
+
+## 测试与检查
+
+后端完整测试：
 
 ```powershell
 cd f:/work/Cairn
-.venv/Scripts/python.exe -m pytest
+.venv/Scripts/python.exe -m pytest -q
 ```
 
-停止服务：分别按 `Ctrl+C`；停止基础设施：`docker compose down`。
+前端类型检查与生产构建：
 
-> 当前 `docker-compose.yml` 将容器 5432 映射到宿主 5433（本机 5432 已被其他 PostgreSQL 占用）；若宿主 5432 空闲，可改回 `5432:5432` 并同步更新 `.env` 的 `DATABASE_URL`。
+```powershell
+cd f:/work/Cairn/apps/web
+npm run typecheck
+npm run build
+```
+
+浏览器验证时重点看：
+
+- 助手气泡是否只显示自然摘要，HTML 产物能否打开和下载。
+- 气泡底部统计是否按消息保留。
+- 数据页首屏是否只显示四问结果卡。
+- 报告详情里切换章节是否正常，没有白屏。
+- 方向与提示词面板是否有遮罩，背景是否清晰分离。
+- 历史列表是否两行显示，状态是否不折行。
+
+## 生产部署与更新
+
+完整部署手册见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)。配套文件：
+
+```text
+Dockerfile
+docker-compose.prod.yml
+apps/web/Dockerfile
+apps/web/nginx.conf
+.env.production.example
+scripts/deploy.sh
+```
+
+首次部署按手册执行。日常更新按下面流程：
+
+```bash
+cd /root/cairn
+
+git status -sb
+git pull --ff-only origin master
+
+mkdir -p backups
+docker compose -f docker-compose.prod.yml --env-file .env.production \
+  exec -T postgres pg_dump -U cairn -d cairn \
+  | gzip > backups/cairn-pre-$(date +%F-%H%M).sql.gz
+
+bash scripts/deploy.sh
+```
+
+验证：
+
+```bash
+C="docker compose -f docker-compose.prod.yml --env-file .env.production"
+
+$C ps
+curl http://127.0.0.1/api/v1/health
+curl http://127.0.0.1/
+```
+
+健康接口应返回：
+
+```json
+{"status":"ok"}
+```
+
+如果 GitHub HTTPS 超时，可先尝试 HTTP/1.1：
+
+```bash
+git -c http.version=HTTP/1.1 pull --ff-only origin master
+```
+
+如果服务器仍然连不上 GitHub，就不反复重试。可以在本地打包提交，再上传到服务器合并：
+
+```powershell
+cd f:/work/Cairn
+git bundle create cairn-update.bundle HEAD
+git bundle verify cairn-update.bundle
+scp .\cairn-update.bundle root@<服务器IP>:~/cairn-update.bundle
+```
+
+服务器：
+
+```bash
+cd /root/cairn
+git fetch ~/cairn-update.bundle HEAD
+git merge --ff-only FETCH_HEAD
+git log --oneline -3
+```
+
+更新后浏览器强制刷新 `Ctrl + F5`。
+
+不要执行 `docker compose down -v`，那会删除数据库卷 `pgdata`。
+
+## 常见问题
+
+### 后端 health 返回 ok，但页面没数据
+
+大概率是 PostgreSQL 没启动。`health` 不查库，不能证明数据库可用。检查：
+
+```powershell
+docker compose ps
+```
+
+确认 `postgres` 是 healthy。生产环境用：
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file .env.production ps
+```
+
+### 本地 5432 端口冲突
+
+当前开发 `docker-compose.yml` 把 PostgreSQL 容器 5432 映射到宿主 5433。若宿主 5432 空闲，可改回 `5432:5432`，并同步更新 `.env` 的 `DATABASE_URL`。
+
+### Windows `uv run` 报错
+
+使用虚拟环境 Python 直接执行：
+
+```powershell
+.venv/Scripts/python.exe -m pytest -q
+.venv/Scripts/python.exe -m uvicorn apps.api.main:create_app --factory --reload
+```
+
+不要用 `uv run pytest` / `uv run uvicorn`。
+
+### 页面还是旧样式
+
+生产部署后浏览器可能命中缓存。强制刷新：
+
+```text
+Ctrl + F5
+```
+
+同时确认服务器 `git log --oneline -3` 是否已经看到最新提交。
+
+### 2 核 2G 服务器构建失败
+
+构建阶段的 npm / vite 内存峰值较高。先加 swap，再执行 `bash scripts/deploy.sh`。详见 `docs/DEPLOYMENT.md`。
+
+## 项目结构
+
+```text
+Cairn/
+├── apps/
+│   ├── api/                    # FastAPI 后端、服务层、数据库模型与迁移
+│   └── web/                    # Vue 3 前端、页面、组件、报告渲染器
+├── docs/                       # 架构、部署、采集、评测、发布检查清单
+├── eval/                       # 评测入口与合成标签；真实数据在本地忽略
+├── scripts/                    # 部署与运维脚本
+├── tests/                      # 后端测试
+├── docker-compose.yml          # 本地开发基础设施
+├── docker-compose.prod.yml     # 生产编排
+├── Dockerfile                  # 后端生产镜像
+├── pyproject.toml              # Python 依赖与 pytest 配置
+└── README.md
+```
+
+## 文档索引
+
+- [架构说明](docs/ARCHITECTURE.md)
+- [生产部署手册](docs/DEPLOYMENT.md)
+- [采集说明](docs/COLLECTION.md)
+- [评测说明](docs/EVALUATION.md)
+- [评测标签指南](docs/EVAL_LABELING_GUIDE.md)
+- [真实评测报告](docs/EVAL_REPORT.md)
+- [发布检查清单](docs/RELEASE_CHECKLIST.md)
+
+## 数据与隐私
+
+- `.env`、`.env.production`、模型密钥和凭证不得提交。
+- `eval/` 下的真实语料、人工标注、运行结果和真实评测脚本均不提交仓库；只保留合成标签用于管线验证。
+- 临时密钥单次使用，不落库、不回显。
+- 授权关系按双方确认与双方授权校验，前端不暴露内部关系编号。
+- 删除对话时可选择是否保留由该记录得出的画像结论；不保留时会废弃相关 claim。
+
+## 许可证
+
+MIT，见 [LICENSE](LICENSE)。
