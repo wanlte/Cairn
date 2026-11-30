@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -13,8 +14,10 @@ from apps.api.gateway.langchain_adapter import GatewayChatModel
 class FakeGateway:
     def __init__(self, content: str = "这是一个基于记录的回答。") -> None:
         self.content = content
+        self.requests = []
 
     async def complete(self, request, meter=None):
+        self.requests.append(request)
         return SimpleNamespace(content=self.content, data=None)
 
 
@@ -28,13 +31,16 @@ def _tool_ctx(gateway: FakeGateway) -> AgentToolContext:
 
 
 def _state(intent: TaskIntent, files: list[dict] | None = None) -> WorkspaceState:
+    payload = files or []
     return WorkspaceState(
         task_key="task-abcdef123456",
         user_id=1,
         intent=intent.value,
         user_message="帮我梳理一下",
-        files=files or [],
-        context=ContextBundle(intent=intent, user_message="帮我梳理一下").model_dump(mode="json"),
+        files=payload,
+        context=ContextBundle(
+            intent=intent, user_message="帮我梳理一下", files=payload
+        ).model_dump(mode="json"),
         events=[],
         stage="RUNNING",
     )
@@ -70,6 +76,24 @@ async def test_graph_free_intent_runs_coach_not_review_even_with_files(monkeypat
     assert context.final_result is not None
     assert context.final_result.kind == "问答"
     assert context.answer
+
+
+@pytest.mark.asyncio
+async def test_first_upload_sends_file_body_to_coach(monkeypatch):
+    async def fake_ingest(ctx, files):
+        return ToolResult(ok=True, data={"conversation_ids": [], "turn_count": 0, "fragment_count": 0})
+
+    monkeypatch.setattr("apps.api.agents.nodes.ingest_and_extract", fake_ingest)
+    gateway = FakeGateway()
+    graph = build_workspace_graph(_tool_ctx(gateway))
+    files = [{"name": "对话.md", "content": "用户：我最近在纠结换项目"}]
+
+    await graph.ainvoke(_state(TaskIntent.FREE, files=files))
+
+    assert gateway.requests
+    payload = json.loads(gateway.requests[0].messages[1]["content"])
+    assert "本次上传文件" in payload
+    assert "我最近在纠结换项目" in payload["本次上传文件"]
 
 
 @pytest.mark.asyncio

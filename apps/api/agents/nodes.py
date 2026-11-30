@@ -379,8 +379,15 @@ async def _coach_answer(tool_ctx: AgentToolContext, state: WorkspaceState) -> st
     else:
         context = {"画像": [], "相关记录": []}
     supplement = (state.get("supplement") or "").strip()
-    has_evidence = bool(context.get("相关记录"))
+    material_blocks = [
+        f"【{item.get('name', '附件')}】\n{str(item.get('content', ''))[:2000]}"
+        for item in bundle.files
+        if item.get("content") and not str(item.get("name", "")).lower().endswith(".zip")
+    ]
+    has_evidence = bool(context.get("相关记录")) or bool(material_blocks)
     user_payload = {"问题": message, **context}
+    if material_blocks:
+        user_payload["本次上传文件"] = "\n\n".join(material_blocks)
     if supplement:
         user_payload["补充要求"] = supplement
     if bundle.link_notices:
