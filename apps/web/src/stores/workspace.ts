@@ -102,6 +102,20 @@ function findMessage(id: string): ConversationMessage | undefined {
   return state.messages.find((item) => item.id === id)
 }
 
+function syncFileSnapshot(fileUid: string): void {
+  const file = state.files.find((item) => item.uid === fileUid)
+  if (!file) return
+  for (const message of state.messages) {
+    if (!message.files?.length) continue
+    const index = message.files.findIndex((item) => item.uid === fileUid)
+    if (index >= 0) message.files[index] = { ...file }
+  }
+}
+
+function filesReady(): boolean {
+  return state.files.every((file) => file.stage === '已完成')
+}
+
 function stopChatTimer(): void {
   if (chatTimer !== null) {
     clearInterval(chatTimer)
@@ -370,12 +384,14 @@ export const workspace = {
     for (const { file, item } of pending) {
       item.stage = '读取中'
       item.message = '正在读取内容…'
+      syncFileSnapshot(item.uid)
       const content = await readFile(file, item)
       if (content !== null) {
         item.content = content
         item.stage = '已完成'
         item.message = '已经读好了'
       }
+      syncFileSnapshot(item.uid)
     }
     recommend()
   },
@@ -407,6 +423,10 @@ export const workspace = {
     if (state.busy) return
     if (state.files.some((file) => file.error)) {
       notify('有一份文件还没准备好，移除它或换一个试试', 'error')
+      return
+    }
+    if (!filesReady()) {
+      notify('文件还在读取，读好后再发', 'error')
       return
     }
 

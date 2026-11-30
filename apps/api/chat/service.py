@@ -191,8 +191,21 @@ async def stream_chat(
     has_history: bool = True,
 ) -> AsyncIterator[ChatFrame]:
     """一次模型调用完成聊天：材料留在同一会话，逐块输出，最后整合记忆。"""
+    started_at = perf_counter()
+    usage_frame: ChatUsageFrame | None = None
+
+    def stage_frame(stage: str, label: str) -> ChatStageFrame:
+        return ChatStageFrame(
+            stage=stage,
+            label=label,
+            elapsed_ms=max(0, int((perf_counter() - started_at) * 1000)),
+        )
+
     credentials = payload.model.to_credentials()
     task = await _resolve_task(session, user_id, payload.session_id, payload.message)
+    yield ChatMetaFrame(session_id=task.task_key)
+    if payload.files:
+        yield stage_frame("materials", "正在读取新材料")
     previous = await _recent_messages(session, user_id, task.task_key)
 
     material_notice = ""
@@ -217,6 +230,8 @@ async def stream_chat(
         await session.flush()
 
     link = await extract_link_context(WorkspaceTaskCreate(message=payload.message))
+    if has_history or payload.files:
+        yield stage_frame("context", "正在找相关记录")
     if has_history:
         tool_ctx = AgentToolContext(
             session=session, user_id=user_id, credential=credentials
@@ -271,18 +286,6 @@ async def stream_chat(
         user_id=user_id,
         credential_id=credential_id,
     )
-
-    yield ChatMetaFrame(session_id=task.task_key)
-
-    started_at = perf_counter()
-    usage_frame: ChatUsageFrame | None = None
-
-    def stage_frame(stage: str, label: str) -> ChatStageFrame:
-        return ChatStageFrame(
-            stage=stage,
-            label=label,
-            elapsed_ms=max(0, int((perf_counter() - started_at) * 1000)),
-        )
 
     yield stage_frame("connecting", "正在连接模型")
     parts: list[str] = []

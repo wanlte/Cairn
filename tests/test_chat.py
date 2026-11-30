@@ -9,6 +9,7 @@ from apps.api.agents.tools import ToolResult
 from apps.api.db.models.chat import ChatMessage
 from apps.api.db.models.user import User
 from apps.api.db.models.workspace import WorkspaceTask
+from apps.api.errors import AppError
 from apps.api.gateway.schemas import (
     GatewayErrorCode,
     StreamChunk,
@@ -284,7 +285,10 @@ async def test_material_upload_stays_in_the_same_chat_session(
         headers=headers,
     )
     assert second.headers["content-type"].startswith("text/event-stream")
-    assert _frames(second.text)[0]["session_id"] == session_id
+    second_frames = _frames(second.text)
+    assert second_frames[0]["session_id"] == session_id
+    stages = [frame["stage"] for frame in second_frames if frame["type"] == "stage"]
+    assert stages[0] == "materials"
     assert ingested == [["a.md"]]
 
     task = await db_session.scalar(
@@ -341,3 +345,29 @@ async def test_existing_task_session_can_continue_in_chat(client, db_session, mo
         "上次的结果",
         "继续聊",
     ]
+
+
+@pytest.mark.asyncio
+async def test_non_conversation_file_does_not_break_stream(client, db_session, monkeypatch):
+    _use_gateway(monkeypatch, StreamingGateway())
+
+    async def fake_extraction_start(*args, **kwargs):
+        raise AppError("TURN_PAIR_EMPTY", "对话没有可抽取轮次", 422)
+
+    monkeypatch.setattr(
+        "apps.api.agents.tools.extraction_service.start", fake_extraction_start
+    )
+    headers = await _register(client)
+    response = await client.post(
+        "/api/v1/workspace/chat",
+        json={
+            "message": "帮我看看这些对话",
+            "files": [{"name": "说明.md", "size": 60, "content": "这是一段普通说明文本"}],
+        },
+        headers=headers,
+    )
+    assert response.status_code == 200
+    frames = _frames(response.text)
+    assert frames[0]["type"] == "meta"
+    assert any(frame["type"] == "delta" for frame in frames)
+    assert frames[-1]["type"] == "done"

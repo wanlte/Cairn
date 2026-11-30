@@ -41,10 +41,10 @@ watch(
 )
 
 function filesOfMessage(message: { fileUids?: string[]; files?: UploadFileState[] }): UploadFileState[] {
-  if (message.files?.length) return message.files
-  return (message.fileUids || [])
+  const live = (message.fileUids || [])
     .map((uid) => workspace.state.files.find((file) => file.uid === uid))
     .filter((file): file is UploadFileState => Boolean(file))
+  return live.length ? live : (message.files || [])
 }
 
 function startNewChat(): void {

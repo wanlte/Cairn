@@ -50,6 +50,7 @@ async def ingest_and_extract(ctx: AgentToolContext, files: list[FileInput]) -> T
     conversation_ids: list[int] = []
     total_turns = 0
     fragment_count = 0
+    notices: list[str] = []
     for file in files:
         is_zip = file.name.lower().endswith(".zip")
         source_type = SourceType.DEEPSEEK_ARCHIVE if is_zip else SourceType.MARKDOWN
@@ -66,20 +67,30 @@ async def ingest_and_extract(ctx: AgentToolContext, files: list[FileInput]) -> T
         conv_id = committed["conversation_id"]
         conversation_ids.append(conv_id)
         total_turns += committed["turn_count"]
-        run = await extraction_service.start(
-            ctx.session,
-            ctx.user_id,
-            ExtractionCreateRequest(conversation_id=conv_id, **_creds(ctx)),
-        )
+        try:
+            run = await extraction_service.start(
+                ctx.session,
+                ctx.user_id,
+                ExtractionCreateRequest(conversation_id=conv_id, **_creds(ctx)),
+            )
+        except AppError as exc:
+            if exc.code != "TURN_PAIR_EMPTY":
+                raise
+            notices.append("这份文件不是标准对话格式，已作为普通材料留在会话里")
+            continue
         if run.status == "FAILED":
             return ToolResult(ok=False, message="内容没能整理完成，请稍后再试")
         fragment_count += run.processed
 
     if not conversation_ids:
-        return ToolResult(ok=False, message="没有识别到可用的对话内容")
+        message = "；".join(notices) if notices else "没有识别到可用的对话内容"
+        return ToolResult(ok=True, message=message, data={"conversation_ids": [], "turn_count": 0, "fragment_count": 0})
+    message = f"整理好了 {len(conversation_ids)} 份对话"
+    if notices:
+        message = f"{message}；{'；'.join(notices)}"
     return ToolResult(
         ok=True,
-        message=f"整理好了 {len(conversation_ids)} 份对话",
+        message=message,
         data={
             "conversation_ids": conversation_ids,
             "turn_count": total_turns,

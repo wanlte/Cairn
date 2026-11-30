@@ -11,6 +11,7 @@ const input = computed({
 })
 const focused = ref(false)
 const props = withDefaults(defineProps<{ compact?: boolean }>(), { compact: false })
+const filesReady = computed(() => workspace.state.files.every((file) => file.stage === '已完成'))
 
 function send(): void {
   workspace.send()
@@ -74,7 +75,7 @@ function onKeydown(event: KeyboardEvent): void {
       <button
         type="button"
         class="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-brand to-brand-light text-white shadow-glow transition-all duration-200 hover:scale-105 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
-        :disabled="workspace.state.busy || (!input.trim() && workspace.state.files.length === 0)"
+        :disabled="workspace.state.busy || !filesReady || (!input.trim() && workspace.state.files.length === 0)"
         aria-label="发送"
         @click="send"
       >
