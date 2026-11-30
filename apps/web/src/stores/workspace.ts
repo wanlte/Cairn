@@ -1,5 +1,6 @@
 import { computed, reactive } from 'vue'
 import {
+  ApiError,
   metricsApi,
   workspaceApi,
   type WorkspaceHistory,
@@ -633,13 +634,24 @@ export const workspace = {
   },
 
   async removeTask(taskId: string, keepProfile: boolean): Promise<{ deleted: boolean; profile_claims_removed: number }> {
-    const result = await workspaceApi.remove(taskId, keepProfile)
-    state.history = state.history.filter((item) => item.task_id !== taskId)
-    if (state.taskId === taskId) {
-      state.taskId = ''
-      state.sessionId = ''
+    const forgetTask = () => {
+      state.history = state.history.filter((item) => item.task_id !== taskId)
+      if (state.taskId === taskId) {
+        state.taskId = ''
+        state.sessionId = ''
+      }
     }
-    return result
+    try {
+      const result = await workspaceApi.remove(taskId, keepProfile)
+      forgetTask()
+      return result
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) {
+        forgetTask()
+        return { deleted: false, profile_claims_removed: 0 }
+      }
+      throw err
+    }
   },
 
   async tidyHistory(taskIds: string[], archived: boolean): Promise<void> {

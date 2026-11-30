@@ -288,7 +288,7 @@ async def delete_task(
 
     task = await get_task(session, user_id, task_key)
     if task.is_deleted:
-        raise AppError("TASK_NOT_FOUND", "没有找到这次处理记录", 404)
+        return 0
 
     fragment_ids: set[int] = set()
     if not keep_profile:

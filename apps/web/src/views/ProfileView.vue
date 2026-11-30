@@ -108,8 +108,15 @@ async function saveClaim(): Promise<void> {
 }
 
 async function removeClaim(claim: ProfileClaim): Promise<void> {
-  await api.delete(`/profile/claims/${claim.id}`)
-  await load()
+  try {
+    await api.delete(`/profile/claims/${claim.id}`)
+    await load()
+    workspace.notify('这条画像结论已不再保留', 'success')
+  } catch (err) {
+    const text = message(err)
+    error.value = text
+    workspace.notify(text, 'error')
+  }
 }
 
 async function exportProfile(): Promise<void> {

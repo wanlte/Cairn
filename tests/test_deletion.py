@@ -136,3 +136,35 @@ async def test_delete_task_without_keep_profile(client, db_session):
     listing = await client.get("/api/v1/workspace/tasks", headers=headers)
     assert all(item["task_id"] != "task-to-delete" for item in listing.json())
     assert result.json()["profile_claims_removed"] == 0
+
+
+async def test_delete_task_is_idempotent(client, db_session):
+    from apps.api.db.models.user import User
+
+    headers = await auth_headers(client, "del-task-idempotent@example.com")
+    user = (
+        await db_session.execute(
+            select(User).where(User.email == "del-task-idempotent@example.com")
+        )
+    ).scalar_one()
+    task = WorkspaceTask(
+        task_key="task-already-deleted", user_id=user.id, status="DONE",
+        intent="free", user_message="重复删除的对话",
+        conversation_ids_json=[],
+    )
+    db_session.add(task)
+    await db_session.commit()
+
+    first = await client.delete(
+        "/api/v1/workspace/tasks/task-already-deleted?keep_profile=true", headers=headers
+    )
+    assert first.status_code == 200
+
+    second = await client.delete(
+        "/api/v1/workspace/tasks/task-already-deleted?keep_profile=true", headers=headers
+    )
+    assert second.status_code == 200
+    assert second.json()["profile_claims_removed"] == 0
+
+    listing = await client.get("/api/v1/workspace/tasks", headers=headers)
+    assert all(item["task_id"] != "task-already-deleted" for item in listing.json())

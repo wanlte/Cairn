@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { Archive, Check, Inbox, LoaderCircle, Settings2, X } from 'lucide-vue-next'
 import { workspace } from '../stores/workspace'
 import type { WorkspaceTaskResponse } from '../api/client'
+import { friendlyError } from '../utils/friendly'
 import DeleteConfirmDialog from './DeleteConfirmDialog.vue'
 import HistoryItem from './HistoryItem.vue'
 
@@ -78,11 +79,17 @@ async function confirmDelete(keepProfile: boolean): Promise<void> {
   const target = deleteTarget.value
   try {
     const result = await workspace.removeTask(target.task_id, keepProfile)
-    const suffix = result.profile_claims_removed
-      ? `，同时清掉了 ${result.profile_claims_removed} 条画像结论`
-      : keepProfile ? '，画像保留着' : ''
-    workspace.notify(`对话已删除${suffix}`, 'success')
+    if (result.deleted) {
+      const suffix = result.profile_claims_removed
+        ? `，同时清掉了 ${result.profile_claims_removed} 条画像结论`
+        : keepProfile ? '，画像保留着' : ''
+      workspace.notify(`对话已删除${suffix}`, 'success')
+    } else {
+      workspace.notify('这条对话已经不在了，已从列表移除', 'success')
+    }
     deleteTarget.value = null
+  } catch (err) {
+    workspace.notify(friendlyError(err), 'error')
   } finally {
     deleting.value = false
   }
