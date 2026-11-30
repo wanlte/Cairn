@@ -216,8 +216,10 @@ class ProfileService:
             await session.flush()
             return await self._to_response(session, snapshot)
 
-        valid_ids = {item.id for item in fragments}
-        output = self._enforce_evidence(output, valid_ids)
+        fragment_kinds = {
+            item.id: getattr(item.kind, "value", str(item.kind)) for item in fragments
+        }
+        output = self._enforce_evidence(output, fragment_kinds)
         rejected_keys = {(item.group_name, item.claim_key) for item in rejected}
         rejected_values = {item.value_text for item in rejected}
         user_corrected_keys = {
@@ -265,12 +267,19 @@ class ProfileService:
         return await self._to_response(session, snapshot)
 
     @staticmethod
-    def _enforce_evidence(output: ProfileOutput, valid_ids: set[int]) -> ProfileOutput:
+    def _enforce_evidence(
+        output: ProfileOutput, fragment_kinds: dict[int, str]
+    ) -> ProfileOutput:
         def clean(ids: list[int]) -> list[int]:
-            return [value for value in ids if value in valid_ids][:3]
+            return [value for value in ids if value in fragment_kinds][:3]
+
+        def supports_identity(ids: list[int]) -> bool:
+            return any(fragment_kinds.get(value) != "knowledge" for value in clean(ids))
 
         output.identity_background = [
-            item for item in output.identity_background if clean(item.evidence_fragment_ids)
+            item
+            for item in output.identity_background
+            if clean(item.evidence_fragment_ids) and supports_identity(item.evidence_fragment_ids)
         ]
         for item in output.identity_background:
             item.evidence_fragment_ids = clean(item.evidence_fragment_ids)

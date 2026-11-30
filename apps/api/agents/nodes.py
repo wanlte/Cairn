@@ -20,6 +20,7 @@ from apps.api.agents.tools import (
     generate_review,
     ingest_and_extract,
 )
+from apps.api.chat.text import normalize_chat_reply
 
 
 def _context(state: WorkspaceState) -> ContextBundle:
@@ -385,23 +386,35 @@ async def _coach_answer(tool_ctx: AgentToolContext, state: WorkspaceState) -> st
         if item.get("content") and not str(item.get("name", "")).lower().endswith(".zip")
     ]
     has_evidence = bool(context.get("相关记录")) or bool(material_blocks)
-    user_payload = {"问题": message, **context}
+    sections = [f"问题：{message}"]
+    profile_items = context.get("画像") or []
+    profile_text = "\n".join(
+        f"- {item.get('方面')}：{item.get('结论')}" for item in profile_items
+    ) or "无"
+    sections.append(f"画像背景：\n{profile_text}")
+    fragments = context.get("相关记录") or []
+    fragment_text = "\n".join(
+        f"- [{item.get('kind')}] {item.get('摘要') or item.get('payload')}"
+        for item in fragments
+    ) or "无"
+    sections.append(f"相关记录：\n{fragment_text}")
     if material_blocks:
-        user_payload["本次上传文件"] = "\n\n".join(material_blocks)
+        sections.append("本次上传文件：\n\n" + "\n\n".join(material_blocks))
     if supplement:
-        user_payload["补充要求"] = supplement
+        sections.append(f"补充要求：{supplement}")
     if bundle.link_notices:
-        user_payload["链接读取情况"] = bundle.link_notices
+        sections.append("链接读取情况：" + "；".join(bundle.link_notices))
     if bundle.link_content:
-        user_payload["链接正文"] = bundle.link_content
+        sections.append(f"链接正文：\n{bundle.link_content}")
+    user_content = "\n\n".join(sections)
     request = GatewayRequest(
         task="agent_chat",
         messages=[
             {"role": "system", "content": _chat_system_prompt(has_evidence)},
-            {"role": "user", "content": json.dumps(user_payload, ensure_ascii=False)},
+            {"role": "user", "content": user_content},
         ],
         options=GatewayOptions(),
         user_id=tool_ctx.user_id,
     )
     response = await tool_ctx.model.gateway.complete(request, meter=tool_ctx.model.meter)
-    return response.content
+    return normalize_chat_reply(response.content)

@@ -196,6 +196,34 @@ def coach_keywords(message: str, limit: int = 12) -> list[str]:
     return list(dict.fromkeys(terms))[:limit]
 
 
+FRAGMENT_SUMMARY_FIELDS: dict[str, tuple[tuple[str, str], ...]] = {
+    "event": (
+        ("what", "事件"),
+        ("domain", "领域"),
+        ("decision", "决定"),
+        ("outcome_status", "结果状态"),
+    ),
+    "knowledge": (
+        ("concept", "知识点"),
+        ("summary", "摘要"),
+        ("category", "分类"),
+        ("mastery_hint", "掌握线索"),
+    ),
+    "trait": (("trait", "信号"), ("polarity", "倾向"), ("evidence", "证据")),
+    "state": (("frustration", "困惑"), ("curiosity", "好奇"), ("clarity", "清晰度")),
+}
+
+
+def _fragment_summary(kind: str, payload: dict) -> str:
+    labels = FRAGMENT_SUMMARY_FIELDS.get(kind, ())
+    parts: list[str] = []
+    for key, label in labels:
+        value = payload.get(key)
+        if value not in (None, "", [], {}):
+            parts.append(f"{label}：{value}")
+    return "；".join(parts) or "无摘要"
+
+
 async def coach_context(ctx: AgentToolContext, message: str) -> dict:
     """问答用的画像背景和相关历史碎片。"""
     if ctx.session is None:
@@ -234,6 +262,7 @@ async def coach_context(ctx: AgentToolContext, message: str) -> dict:
             "id": row.id,
             "kind": row.kind,
             "payload": json.dumps(row.payload_json or {}, ensure_ascii=False)[:600],
+            "摘要": _fragment_summary(str(row.kind), row.payload_json or {}),
         }
         for row in chosen
     ]

@@ -19,7 +19,7 @@ import type {
   UploadFileState,
 } from '../types'
 import { friendlyError, friendlyFileError, friendlyFileSizeError, friendlyStage } from '../utils/friendly'
-import { cleanChatText, extractHtmlArtifact, humanizeDigest } from '../utils/chatArtifact'
+import { cleanChatText, extractHtmlArtifact, humanizeDigest, unwrapChatReply } from '../utils/chatArtifact'
 import { normalizeAgentResult } from '../utils/review'
 import { BUILTIN_PROMPTS, DIRECTION_LABELS, recommendDirection } from '../utils/direction'
 
@@ -150,6 +150,8 @@ function startChatTimer(label: string, messageId = ''): void {
 function finalizeArtifact(messageId: string): void {
   const message = findMessage(messageId)
   if (!message || message.htmlArtifact) return
+  const reply = unwrapChatReply(message.text)
+  if (reply !== message.text) message.text = reply
   const { cleanText, html } = extractHtmlArtifact(message.text)
   if (html) {
     message.htmlArtifact = html

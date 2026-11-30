@@ -6,6 +6,7 @@ import pytest
 from sqlalchemy import func, select
 
 from apps.api.agents.tools import ToolResult
+from apps.api.chat.text import normalize_chat_reply
 from apps.api.db.models.chat import ChatMessage
 from apps.api.db.models.user import User
 from apps.api.db.models.workspace import WorkspaceTask
@@ -371,3 +372,36 @@ async def test_non_conversation_file_does_not_break_stream(client, db_session, m
     assert frames[0]["type"] == "meta"
     assert any(frame["type"] == "delta" for frame in frames)
     assert frames[-1]["type"] == "done"
+
+
+def test_normalize_chat_reply_unwraps_json_shell():
+    raw = '{"reply": "这份记录我看完了\\n\\n**这次是什么事**"}'
+    assert normalize_chat_reply(raw) == "这份记录我看完了\n\n**这次是什么事**"
+    assert normalize_chat_reply("你好呀") == "你好呀"
+
+
+@pytest.mark.asyncio
+async def test_chat_persists_normalized_reply(client, db_session, monkeypatch):
+    gateway = StreamingGateway(parts=('{"reply": "自然', '回答"}',))
+    _use_gateway(monkeypatch, gateway)
+    headers = await _register(client)
+
+    response = await client.post(
+        "/api/v1/workspace/chat", json={"message": "你好呀"}, headers=headers
+    )
+    assert response.status_code == 200
+    frames = _frames(response.text)
+    session_id = frames[0]["session_id"]
+
+    rows = (
+        await db_session.execute(
+            select(ChatMessage)
+            .where(ChatMessage.session_id == session_id)
+            .order_by(ChatMessage.id)
+        )
+    ).scalars().all()
+    assert [row.content for row in rows] == ["你好呀", "自然回答"]
+    task = await db_session.scalar(
+        select(WorkspaceTask).where(WorkspaceTask.task_key == session_id)
+    )
+    assert task.result_json["summary"] == "自然回答"

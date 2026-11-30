@@ -227,3 +227,29 @@ async def test_profile_failure_is_persisted(client, monkeypatch):
     assert response.status_code == 201
     assert response.json()["status"] == "FAILED"
     assert response.json()["error_code"]
+
+
+async def test_identity_background_requires_non_knowledge_evidence(client, monkeypatch):
+    headers = await auth_headers(client, "profile-e@x.com")
+    fragment_ids = await create_fragments(client, headers, monkeypatch)
+    fragments = (await client.get("/api/v1/extraction/fragments", headers=headers)).json()
+    knowledge_id = next(item["id"] for item in fragments if item["kind"] == "knowledge")
+    output = profile_output(fragment_ids[0])
+    output["identity_background"] = [
+        {
+            "key": "技术栈倾向",
+            "value": "PostgreSQL",
+            "evidence_fragment_ids": [knowledge_id],
+        }
+    ]
+    patch_factory(monkeypatch, "apps.api.profile.service", output)
+
+    response = await client.post(
+        "/api/v1/profile/generate",
+        json={"period": "2026-W47", "provider": "deepseek"},
+        headers=headers,
+    )
+
+    assert response.status_code == 201
+    groups = {item["group"] for item in response.json()["claims"]}
+    assert "identity_background" not in groups

@@ -17,9 +17,29 @@ const AI_OPENING_PATTERNS: RegExp[] = [
 
 const HTML_DOCUMENT_START = /^<!doctype\s+html[\s>]/i
 const HTML_TAG_START = /^<html[\s>]/i
+const FENCED_JSON = /^```(?:json)?\s*\n?([\s\S]*?)\n?```$/i
+const REPLY_KEYS = ['reply', 'content', 'text', 'answer'] as const
 
 function isHtmlDocument(value: string): boolean {
   return HTML_DOCUMENT_START.test(value) || HTML_TAG_START.test(value)
+}
+
+export function unwrapChatReply(text: string): string {
+  if (!text) return text
+  const trimmed = text.trim()
+  const fenced = trimmed.match(FENCED_JSON)
+  const candidate = (fenced ? fenced[1] : trimmed).trim()
+  if (!candidate.startsWith('{') || !candidate.endsWith('}')) return text
+  try {
+    const parsed = JSON.parse(candidate) as Record<string, unknown>
+    for (const key of REPLY_KEYS) {
+      const value = parsed[key]
+      if (typeof value === 'string' && value.trim()) return value.trim()
+    }
+  } catch {
+    return text
+  }
+  return text
 }
 
 export function extractHtmlArtifact(text: string): HtmlArtifactResult {

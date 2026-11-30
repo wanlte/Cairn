@@ -17,6 +17,7 @@ from apps.api.agents.tools import (
     ingest_and_extract,
 )
 from apps.api.chat.prompt import load_chat_system_prompt
+from apps.api.chat.text import normalize_chat_reply
 from apps.api.chat.schemas import (
     ChatDeltaFrame,
     ChatDoneFrame,
@@ -79,7 +80,8 @@ def _context_text(context: dict, link: LinkContext) -> tuple[str, bool]:
         blocks.append(
             "【相关记录】\n"
             + "\n".join(
-                f"- [{item.get('kind')}] {item.get('payload')}" for item in fragments[:8]
+                f"- [{item.get('kind')}] {item.get('摘要') or item.get('payload')}"
+                for item in fragments[:8]
             )
         )
     if link.notices:
@@ -307,7 +309,9 @@ async def stream_chat(
                     latency_ms=max(0, int((perf_counter() - started_at) * 1000)),
                 )
     except asyncio.CancelledError:
-        await asyncio.shield(_persist_turn(session, task, user_id, "".join(parts)))
+        await asyncio.shield(
+            _persist_turn(session, task, user_id, normalize_chat_reply("".join(parts)))
+        )
         raise
     except UnifiedError as exc:
         error_frame = ChatErrorFrame(message=exc.message, code=exc.code.value)
@@ -315,7 +319,8 @@ async def stream_chat(
         error_frame = ChatErrorFrame(message="回答没能生成完成，请稍后再试", code="SERVER_ERROR")
 
     yield stage_frame("saving", "正在整理结果")
-    assistant = await _persist_turn(session, task, user_id, "".join(parts))
+    content = normalize_chat_reply("".join(parts))
+    assistant = await _persist_turn(session, task, user_id, content)
     if usage_frame is not None:
         yield usage_frame
     if error_frame is not None:

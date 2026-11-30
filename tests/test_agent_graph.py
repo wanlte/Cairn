@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 from types import SimpleNamespace
 
 import pytest
@@ -91,9 +90,9 @@ async def test_first_upload_sends_file_body_to_coach(monkeypatch):
     await graph.ainvoke(_state(TaskIntent.FREE, files=files))
 
     assert gateway.requests
-    payload = json.loads(gateway.requests[0].messages[1]["content"])
+    payload = gateway.requests[0].messages[1]["content"]
     assert "本次上传文件" in payload
-    assert "我最近在纠结换项目" in payload["本次上传文件"]
+    assert "我最近在纠结换项目" in payload
 
 
 @pytest.mark.asyncio
