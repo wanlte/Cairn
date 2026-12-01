@@ -285,7 +285,8 @@ onMounted(() => {
 
       <section class="card mt-5 animate-fade-up">
         <h2 class="text-[16px] font-semibold text-ink">把结果带走</h2>
-        <p class="mt-1 text-[12px] text-muted">JSON 方便再做处理，Markdown 方便记笔记，HTML 打开后可以打印成 PDF。</p>
+        <p class="mt-1 text-[12px] text-muted">单文档适合快速处理；需要完整档案时，可导出包含证据、复盘与行动项的 Vault。</p>
+        <router-link to="/data/vault" class="btn small mt-3">导出完整 Vault</router-link>
         <div class="mt-4 flex flex-wrap gap-2">
           <template v-for="kind in ['profile', 'review', 'plan']" :key="kind">
             <button

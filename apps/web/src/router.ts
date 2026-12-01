@@ -29,6 +29,10 @@ export const router = createRouter({
     { path: '/reports', name: 'reports', component: ReviewReportView, meta: { requiresAuth: true } },
     { path: '/data', name: 'data', component: DataView, meta: { requiresAuth: true } },
     { path: '/lab', name: 'lab', component: LabView, meta: { requiresAuth: true } },
+    { path: '/data/sources', name: 'data-sources', component: () => import('./views/DataSourcesView.vue'), meta: { requiresAuth: true } },
+    { path: '/data/vault', name: 'vault-export', component: () => import('./views/VaultExportView.vue'), meta: { requiresAuth: true } },
+    { path: '/data/graph', name: 'graph-explore', component: () => import('./views/GraphExploreView.vue'), meta: { requiresAuth: true } },
+    { path: '/settings/privacy', name: 'privacy-settings', component: () => import('./views/PrivacySettingsView.vue'), meta: { requiresAuth: true } },
     {
       path: '/metrics',
       name: 'metrics',
@@ -44,7 +48,7 @@ export const router = createRouter({
     { path: '/import', redirect: '/data' },
     { path: '/review', redirect: '/reports' },
     { path: '/chat', redirect: '/' },
-    { path: '/settings', redirect: '/' },
+    { path: '/settings', redirect: '/settings/privacy' },
   ],
 })
 

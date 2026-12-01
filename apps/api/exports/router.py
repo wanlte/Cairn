@@ -4,14 +4,17 @@ import html
 import json
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, Query
+from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.auth.deps import get_current_user
 from apps.api.db.base import get_session
+from apps.api.db.models.export_job import VaultExportJob
 from apps.api.db.models.user import User
 from apps.api.errors import AppError
-from apps.api.exports.schemas import ExportResponse
+from apps.api.exports.schemas import ExportResponse, VaultExportRequest
+from apps.api.exports.vault import vault_service
 from apps.api.planning.service import planning_service
 from apps.api.profile.service import profile_service
 from apps.api.review.service import review_service
@@ -48,6 +51,75 @@ async def _load(session: AsyncSession, user_id: int, kind: str) -> dict[str, Any
     if kind == "plan":
         return (await planning_service.get_current(session, user_id)).model_dump(mode="json")
     raise AppError("EXPORT_KIND_INVALID", "不知道要导出什么", 400, retryable=False)
+
+
+@router.post("/vault/build", status_code=202)
+async def build_vault(
+    payload: VaultExportRequest,
+    background: BackgroundTasks,
+    session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+) -> dict:
+    job = VaultExportJob(
+        user_id=current_user.id, status="queued", options_json=payload.model_dump()
+    )
+    session.add(job)
+    await session.commit()
+    await session.refresh(job)
+    background.add_task(vault_service.build, job.id)
+    return {"id": job.id, "status": job.status}
+
+
+@router.get("/vault/jobs/{job_id}")
+async def vault_status(
+    job_id: int,
+    session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+) -> dict:
+    job = await vault_service.owned_job(session, current_user.id, job_id)
+    return {
+        "id": job.id,
+        "status": job.status,
+        "file_count": job.file_count,
+        "file_size": job.file_size,
+        "error_code": job.error_code,
+        "expires_at": job.expires_at.isoformat() if job.expires_at else None,
+    }
+
+
+@router.get("/vault/jobs/{job_id}/download")
+async def vault_download(
+    job_id: int,
+    session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+) -> FileResponse:
+    path = await vault_service.download(session, current_user.id, job_id)
+    return FileResponse(path, media_type="application/zip", filename=f"cairn-vault-{job_id}.zip")
+
+
+@router.get("/vault/jobs/{job_id}/files")
+async def vault_files(
+    job_id: int,
+    preview_path: str | None = Query(default=None, max_length=512),
+    session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+) -> dict:
+    import zipfile
+
+    path = await vault_service.download(session, current_user.id, job_id)
+    with zipfile.ZipFile(path) as archive:
+        names = sorted(name for name in archive.namelist() if not name.endswith("/"))
+        if preview_path:
+            target = f"cairn-vault/{preview_path.removeprefix('cairn-vault/')}"
+            if target not in names:
+                raise AppError("VALIDATION_ERROR", "文件不存在", 404)
+            return {"preview": archive.read(target).decode("utf-8", errors="replace")[:100_000]}
+    return {
+        "files": [
+            {"path": name.removeprefix("cairn-vault/"), "bytes": archive.getinfo(name).file_size}
+            for name in names
+        ]
+    }
 
 
 @router.get("/{kind}", response_model=ExportResponse)

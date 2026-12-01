@@ -31,9 +31,7 @@ LOW_CONFIDENCE_THRESHOLD = 0.7
 class IngestionService:
     def __init__(self) -> None:
         self.normalizer = Normalizer()
-        self._previews: dict[
-            str, tuple[float, int, IngestionPreview, NormalizedConversation]
-        ] = {}
+        self._previews: dict[str, tuple[float, int, IngestionPreview, NormalizedConversation]] = {}
 
     @staticmethod
     def _decode(request: IngestPreviewRequest) -> tuple[str | bytes, str]:
@@ -41,12 +39,17 @@ class IngestionService:
             if not request.base64:
                 raise AppError("VALIDATION_ERROR", "ZIP 采集需要 base64 字段", 422)
             try:
-                return base64.b64decode(request.base64, validate=True), request.filename or "archive.zip"
+                return base64.b64decode(
+                    request.base64, validate=True
+                ), request.filename or "archive.zip"
             except (binascii.Error, ValueError) as exc:
                 raise AppError("VALIDATION_ERROR", "base64 解码失败", 422) from exc
         if not request.text:
             raise AppError("VALIDATION_ERROR", "text 字段不能为空", 422)
-        return request.text, request.filename or f"{request.source_type.value}-{uuid.uuid4().hex[:8]}"
+        return (
+            request.text,
+            request.filename or f"{request.source_type.value}-{uuid.uuid4().hex[:8]}",
+        )
 
     def preview(self, user_id: int, request: IngestPreviewRequest) -> IngestionPreview:
         payload, source_ref = self._decode(request)
@@ -55,9 +58,7 @@ class IngestionService:
         raw_text = (
             payload
             if isinstance(payload, str)
-            else "\n".join(
-                f"[{item.role or 'unknown'}] {item.content}" for item in items
-            )
+            else "\n".join(f"[{item.role or 'unknown'}] {item.content}" for item in items)
         )
         conversation = self.normalizer.normalize(
             raw_text=raw_text,
@@ -66,6 +67,27 @@ class IngestionService:
             source_ref=source_ref,
             single_role=request.source_type in SINGLE_ROLE_SOURCES,
         )
+        return self._store_preview(user_id, conversation)
+
+    def preview_from_items(
+        self,
+        user_id: int,
+        items: list,
+        source_ref: str,
+        source_type: SourceType = SourceType.LOCAL_SESSION,
+    ) -> IngestionPreview:
+        raw_text = "\n".join(f"[{item.role or 'unknown'}] {item.content}" for item in items)
+        conversation = self.normalizer.normalize(
+            raw_text=raw_text,
+            items=items,
+            source_type=source_type,
+            source_ref=source_ref,
+        )
+        return self._store_preview(user_id, conversation)
+
+    def _store_preview(
+        self, user_id: int, conversation: NormalizedConversation
+    ) -> IngestionPreview:
         turn_ids = [new_preview_turn_id() for _ in conversation.turns]
         turns = [
             PreviewTurn(
@@ -190,12 +212,16 @@ class IngestionService:
 
     async def list_conversations(self, session: AsyncSession, user_id: int) -> list[dict]:
         rows = (
-            await session.execute(
-                select(RawConversation)
-                .where(RawConversation.user_id == user_id)
-                .order_by(RawConversation.id.desc())
+            (
+                await session.execute(
+                    select(RawConversation)
+                    .where(RawConversation.user_id == user_id)
+                    .order_by(RawConversation.id.desc())
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         return [
             {
                 "id": row.id,
@@ -215,12 +241,16 @@ class IngestionService:
         if not conversation or conversation.user_id != user_id:
             raise AppError("CONVERSATION_NOT_FOUND", "对话不存在", 404)
         turns = (
-            await session.execute(
-                select(TurnPair)
-                .where(TurnPair.conversation_id == conversation_id)
-                .order_by(TurnPair.seq)
+            (
+                await session.execute(
+                    select(TurnPair)
+                    .where(TurnPair.conversation_id == conversation_id)
+                    .order_by(TurnPair.seq)
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         return {
             "id": conversation.id,
             "title": conversation.title,

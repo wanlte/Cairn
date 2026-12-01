@@ -141,6 +141,9 @@ class InsightsService:
                 )
             ).scalars().all()
         }
+        for key, row in list(existing.items()):
+            if key not in pairs:
+                await session.delete(row)
         for (source, target, kind), weight in pairs.items():
             key = (source, target, kind)
             if key in existing:

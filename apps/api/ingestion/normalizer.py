@@ -96,10 +96,13 @@ class Normalizer:
                 if not item.content.strip():
                     anomalies.append(f"空助手轮次：{item.source_item_id}")
 
-                timestamp = next(
-                    (part.timestamp for part in reversed(paired_users) if part.timestamp),
-                    None,
-                ) or item.timestamp
+                timestamp = (
+                    next(
+                        (part.timestamp for part in reversed(paired_users) if part.timestamp),
+                        None,
+                    )
+                    or item.timestamp
+                )
                 precision = (
                     TimePrecision.HIGH
                     if timestamp and item.time_precision == TimePrecision.HIGH
@@ -125,7 +128,27 @@ class Normalizer:
 
             if pending_users:
                 anomalies.append("末尾存在未配对的用户消息")
+            if pending_users and any(
+                item.metadata.get("preserve_orphan") for item in pending_users
+            ):
+                for item in pending_users:
+                    turns.append(
+                        NormalizedTurn(
+                            seq=len(turns) + 1,
+                            user_content=item.content,
+                            assistant_content="",
+                            asked_at=item.timestamp,
+                            time_precision=item.time_precision
+                            if item.timestamp
+                            else TimePrecision.INFERRED,
+                            role_confidence=item.confidence,
+                            content_hash=content_hash(item.content, ""),
+                        )
+                    )
 
+        if captured_at is None:
+            timestamped = [item.timestamp for item in items if item.timestamp]
+            captured_at = min(timestamped) if timestamped else None
         conversation_hash = content_hash(*(turn.content_hash for turn in turns))
         return NormalizedConversation(
             title=title,
@@ -135,9 +158,7 @@ class Normalizer:
             items=items,
             turns=turns,
             captured_at=captured_at,
-            time_precision=(
-                TimePrecision.HIGH if captured_at else TimePrecision.INFERRED
-            ),
+            time_precision=(TimePrecision.HIGH if captured_at else TimePrecision.INFERRED),
             content_hash=conversation_hash or content_hash(raw_text),
             anomalies=anomalies,
         )

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { BarChart3, ChevronDown, Info, LogOut, Settings2 } from 'lucide-vue-next'
+import { BarChart3, ChevronDown, FlaskConical, Info, LockKeyhole, LogOut, Settings2 } from 'lucide-vue-next'
 import { auth } from '../stores/auth'
 import AvatarBadge from './AvatarBadge.vue'
 
@@ -9,6 +9,8 @@ const emit = defineEmits<{
   intro: []
   logout: []
   metrics: []
+  lab: []
+  privacy: []
 }>()
 
 const open = ref(false)
@@ -21,11 +23,13 @@ function onDocumentClick(event: MouseEvent): void {
 onMounted(() => document.addEventListener('click', onDocumentClick))
 onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
 
-function run(action: 'settings' | 'intro' | 'logout' | 'metrics'): void {
+function run(action: 'settings' | 'intro' | 'logout' | 'metrics' | 'lab' | 'privacy'): void {
   open.value = false
   if (action === 'settings') emit('settings')
   else if (action === 'intro') emit('intro')
   else if (action === 'metrics') emit('metrics')
+  else if (action === 'lab') emit('lab')
+  else if (action === 'privacy') emit('privacy')
   else emit('logout')
 }
 </script>
@@ -64,6 +68,8 @@ function run(action: 'settings' | 'intro' | 'logout' | 'metrics'): void {
       >
         <Settings2 :size="15" /> 账号设置
       </button>
+      <button type="button" class="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-[13px] text-[#434c60] transition-colors hover:bg-brand/8 hover:text-brand" @click="run('privacy')"><LockKeyhole :size="15" /> 隐私与数据流向</button>
+      <button type="button" class="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-[13px] text-[#434c60] transition-colors hover:bg-brand/8 hover:text-brand" @click="run('lab')"><FlaskConical :size="15" /> 实验室</button>
       <button
         type="button"
         class="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-[13px] text-[#434c60] transition-colors hover:bg-brand/8 hover:text-brand"

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ChevronDown, SlidersHorizontal, Sparkles } from 'lucide-vue-next'
+import { ChevronDown, Menu, SlidersHorizontal, Sparkles, X } from 'lucide-vue-next'
 import { auth } from './stores/auth'
 import { workspace } from './stores/workspace'
 import AccountSettingsDialog from './components/AccountSettingsDialog.vue'
@@ -12,6 +12,7 @@ const route = useRoute()
 const router = useRouter()
 const modelOpen = ref(false)
 const settingsOpen = ref(false)
+const mobileNav = ref(false)
 
 const onHome = computed(() => route.name === 'home')
 const onData = computed(() => route.name === 'data')
@@ -24,6 +25,7 @@ const modelSummary = computed(() => {
 })
 
 function go(name: 'home' | 'profile' | 'reports' | 'data' | 'lab' | 'metrics' | 'intro'): void {
+  mobileNav.value = false
   router.push({ name })
 }
 
@@ -55,7 +57,9 @@ onMounted(() => {
           <span class="text-[17px] font-semibold tracking-tight text-ink">Cairn</span>
         </button>
 
-        <nav class="flex items-center gap-1 rounded-full bg-[#f1f3fa] p-1">
+        <button type="button" class="rounded-lg p-2 text-muted sm:hidden" aria-label="打开导航" @click="mobileNav = !mobileNav"><Menu v-if="!mobileNav" :size="20" /><X v-else :size="20" /></button>
+
+        <nav class="hidden items-center gap-1 rounded-full bg-[#f1f3fa] p-1 sm:flex" :class="mobileNav && '!flex absolute left-4 right-4 top-[62px] z-50 flex-col rounded-2xl bg-white p-2 shadow-soft'">
           <button
             type="button"
             class="rounded-full px-5 py-1.5 text-[13px] font-semibold transition-all duration-200"
@@ -79,14 +83,6 @@ onMounted(() => {
             @click="go('data')"
           >
             数据
-          </button>
-          <button
-            type="button"
-            class="rounded-full px-5 py-1.5 text-[13px] font-semibold transition-all duration-200"
-            :class="onLab ? 'bg-white text-brand shadow-sm' : 'text-[#7a839a] hover:text-ink'"
-            @click="go('lab')"
-          >
-            实验室
           </button>
           <button
             type="button"
@@ -123,6 +119,8 @@ onMounted(() => {
             @settings="settingsOpen = true"
             @intro="go('intro')"
             @metrics="go('metrics')"
+            @lab="go('lab')"
+            @privacy="router.push({ name: 'privacy-settings' })"
             @logout="logout"
           />
         </div>

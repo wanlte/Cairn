@@ -1,9 +1,16 @@
 from apps.api.db.models.analysis import AnalysisAppeal, DesirabilityFlag
 from apps.api.db.models.chat import ChatMessage
 from apps.api.db.models.credential import ModelCredential
+from apps.api.db.models.export_job import VaultExportJob
 from apps.api.db.models.extension import DailyQuestion, Simulation
 from apps.api.db.models.extraction import ExtractionRun, Fragment
 from apps.api.db.models.ingestion import RawConversation, TurnPair
+from apps.api.db.models.local_source import (
+    LocalScanCandidate,
+    LocalScanJob,
+    LocalSourceConfig,
+    LocalSourceFileState,
+)
 from apps.api.db.models.metrics import UserEvent
 from apps.api.db.models.planning import PlanBlueprint, WeeklyFill
 from apps.api.db.models.platform import ApiKey, AuditLog, ConsentRecord, PairRelationship
@@ -28,6 +35,10 @@ __all__ = [
     "ExtractionRun",
     "Fragment",
     "LlmCallLog",
+    "LocalScanCandidate",
+    "LocalScanJob",
+    "LocalSourceConfig",
+    "LocalSourceFileState",
     "ModelCredential",
     "PairRelationship",
     "PlanBlueprint",
@@ -41,6 +52,7 @@ __all__ = [
     "TurnPair",
     "User",
     "UserEvent",
+    "VaultExportJob",
     "WeeklyFill",
     "WorkspaceTask",
     "WorkspaceTaskEvent",

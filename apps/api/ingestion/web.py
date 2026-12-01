@@ -111,21 +111,36 @@ async def fetch_url(url: str) -> tuple[str | None, str | None]:
     try:
         async with httpx.AsyncClient(
             timeout=_TIMEOUT,
-            follow_redirects=True,
-            max_redirects=_MAX_REDIRECTS,
+            follow_redirects=False,
             headers={"User-Agent": "Cairn/1.0 (+link reading)"},
-        ) as client, client.stream("GET", url) as response:
-            if response.status_code >= 400:
-                return None, f"这个链接返回了 {response.status_code}，麻烦把正文贴进来"
-            chunks: list[bytes] = []
-            total = 0
-            async for chunk in response.aiter_bytes():
-                total += len(chunk)
-                if total > _MAX_BYTES:
-                    return None, "这个链接内容太长，麻烦把关键部分贴进来"
-                chunks.append(chunk)
-            raw = b"".join(chunks)
-            content_type = response.headers.get("content-type", "").lower()
+        ) as client:
+            for _ in range(_MAX_REDIRECTS + 1):
+                parsed = urlparse(url)
+                if parsed.scheme.lower() not in {"http", "https"} or not parsed.hostname:
+                    return None, "这个链接地址不安全，我不能读取"
+                if not await asyncio.to_thread(_is_public_host, parsed.hostname):
+                    return None, "这个链接地址不安全，我不能读取"
+                async with client.stream("GET", url) as response:
+                    if response.status_code in {301, 302, 303, 307, 308}:
+                        location = response.headers.get("location")
+                        if not location:
+                            return None, "这个链接重定向异常，麻烦把正文贴进来"
+                        url = str(response.url.join(location))
+                        continue
+                    if response.status_code >= 400:
+                        return None, f"这个链接返回了 {response.status_code}，麻烦把正文贴进来"
+                    chunks: list[bytes] = []
+                    total = 0
+                    async for chunk in response.aiter_bytes():
+                        total += len(chunk)
+                        if total > _MAX_BYTES:
+                            return None, "这个链接内容太长，麻烦把关键部分贴进来"
+                        chunks.append(chunk)
+                    raw = b"".join(chunks)
+                    content_type = response.headers.get("content-type", "").lower()
+                    break
+            else:
+                return None, "这个链接重定向过多，麻烦把正文贴进来"
     except httpx.HTTPError:
         return None, "暂时读不到这个链接，麻烦把正文贴进来"
 

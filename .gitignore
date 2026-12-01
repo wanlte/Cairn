@@ -65,3 +65,6 @@ architecture.html
 
 # 本地运维速查文档（含个人服务器与部署信息，不入库）
 /docs/UPDATE_BACKUP_DEPLOY.md
+Cairn_本地数据接入与开放格式导出规划.md
+Cairn项目定位与形态规划.md
+/.cairn/

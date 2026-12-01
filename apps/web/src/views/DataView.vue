@@ -158,6 +158,18 @@ onMounted(load)
         {{ error }}
       </p>
 
+      <div class="mb-5 grid gap-3 sm:grid-cols-3">
+        <router-link to="/data/sources" class="group rounded-2xl border border-[#dff5f0] bg-gradient-to-br from-[#f4fffc] to-white p-4 transition-all hover:-translate-y-0.5 hover:shadow-soft">
+          <p class="text-[11px] font-semibold tracking-wider text-[#0f9f8c]">LOCAL INTAKE</p><p class="mt-1.5 text-sm font-semibold text-ink">接入中心</p><p class="mt-1 text-xs text-muted">扫描本地会话，预览后入库</p>
+        </router-link>
+        <router-link to="/data/vault" class="group rounded-2xl border border-[#e5e5ff] bg-gradient-to-br from-[#f8f7ff] to-white p-4 transition-all hover:-translate-y-0.5 hover:shadow-soft">
+          <p class="text-[11px] font-semibold tracking-wider text-brand">OPEN FORMAT</p><p class="mt-1.5 text-sm font-semibold text-ink">Vault 导出</p><p class="mt-1 text-xs text-muted">生成可带走的 MD 与 JSON</p>
+        </router-link>
+        <router-link to="/data/graph" class="group rounded-2xl border border-[#e6edf7] bg-gradient-to-br from-[#f7faff] to-white p-4 transition-all hover:-translate-y-0.5 hover:shadow-soft">
+          <p class="text-[11px] font-semibold tracking-wider text-[#64748b]">EVIDENCE GRAPH</p><p class="mt-1.5 text-sm font-semibold text-ink">图谱探索</p><p class="mt-1 text-xs text-muted">点击节点，回到证据与报告</p>
+        </router-link>
+      </div>
+
       <div class="mb-5 rounded-[20px] border border-white bg-gradient-to-br from-white/95 to-[#eef0ff]/80 px-6 py-5 shadow-glow animate-fade-up">
         <p class="flex items-center gap-2 text-[11px] font-semibold tracking-[.14em] text-brand">
           <Sparkles :size="13" /> 一句话结论

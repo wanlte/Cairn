@@ -15,6 +15,7 @@ class SourceType(str, Enum):
     EMAIL = "email"
     VOICE = "voice"
     DIARY = "diary"
+    LOCAL_SESSION = "local_session"
 
 
 SINGLE_ROLE_SOURCES = {
@@ -112,3 +113,23 @@ class TurnCorrection(BaseModel):
 class IngestCommitRequest(BaseModel):
     preview_id: str
     corrections: list[TurnCorrection] = Field(default_factory=list)
+
+
+class LocalSourceRequest(BaseModel):
+    source_kind: str = Field(max_length=32)
+    root_path: str = Field(max_length=1024)
+    is_enabled: bool = True
+
+
+class LocalScanRequest(BaseModel):
+    source_id: int
+    mode: str = Field(default="incremental", pattern="^(incremental|full)$")
+
+
+class LocalCommitRequest(BaseModel):
+    scan_job_id: int
+    candidate_ids: list[int] = Field(max_length=200)
+
+
+class ShareLinkPreviewRequest(BaseModel):
+    url: str = Field(max_length=2048)
