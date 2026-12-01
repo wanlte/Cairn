@@ -118,6 +118,21 @@ export const api = {
   delete: <T>(path: string, headers?: Record<string, string>) =>
     request<T>('DELETE', path, undefined, headers),
 
+  deleteCompat: async <T>(
+    postPath: string,
+    deletePath: string,
+    headers?: Record<string, string>,
+  ): Promise<T> => {
+    try {
+      return await api.post<T>(postPath)
+    } catch (err) {
+      if (err instanceof ApiError && (err.status === 404 || err.status === 405)) {
+        return await api.delete<T>(deletePath, headers)
+      }
+      throw err
+    }
+  },
+
   async stream(path: string, onEvent: (data: any) => void): Promise<void> {
     const response = await fetch(`${BASE}${path}`, {
       method: 'GET',
@@ -337,7 +352,8 @@ export const workspaceApi = {
     api.get<WorkspaceHistory>(`/workspace/tasks/${taskId}/history`),
 
   remove: (taskId: string, keepProfile: boolean) =>
-    api.delete<{ deleted: boolean; profile_claims_removed: number }>(
+    api.deleteCompat<{ deleted: boolean; profile_claims_removed: number }>(
+      `/workspace/tasks/${taskId}/delete?keep_profile=${keepProfile}`,
       `/workspace/tasks/${taskId}?keep_profile=${keepProfile}`,
     ),
 
@@ -360,7 +376,8 @@ export const reviewApi = {
   exportText: (reportId: number) => api.getText(`/reviews/${reportId}/export`),
 
   remove: (reportId: number, keepProfile: boolean) =>
-    api.delete<{ deleted: boolean; profile_claims_removed: number }>(
+    api.deleteCompat<{ deleted: boolean; profile_claims_removed: number }>(
+      `/reviews/${reportId}/delete?keep_profile=${keepProfile}`,
       `/reviews/${reportId}?keep_profile=${keepProfile}`,
     ),
 
@@ -415,7 +432,10 @@ export const samplesApi = {
     api.post<CounterfactualEntry>('/samples/counterfactuals', payload),
 
   deleteCounterfactual: (entryId: number) =>
-    api.delete(`/samples/counterfactuals/${entryId}`),
+    api.deleteCompat<void>(
+      `/samples/counterfactuals/${entryId}/delete`,
+      `/samples/counterfactuals/${entryId}`,
+    ),
 }
 
 export const timelineApi = {

@@ -101,6 +101,15 @@ async def revoke_api_key(
     await session.commit()
 
 
+@router.post("/keys/{key_id}/delete", status_code=204)
+async def revoke_api_key_via_post(
+    key_id: int,
+    identity: PlatformIdentity = Depends(get_platform_identity),
+    session: AsyncSession = Depends(get_session),
+) -> None:
+    await revoke_api_key(key_id, identity, session)
+
+
 @router.post("/consents", response_model=ConsentResponse, status_code=201)
 async def grant_consent(
     payload: ConsentGrant,
@@ -150,6 +159,15 @@ async def revoke_consent(
         request_id=request_id_var.get(),
     )
     await session.commit()
+
+
+@router.post("/consents/{consent_id}/delete", status_code=204)
+async def revoke_consent_via_post(
+    consent_id: int,
+    identity: PlatformIdentity = Depends(get_platform_identity),
+    session: AsyncSession = Depends(get_session),
+) -> None:
+    await revoke_consent(consent_id, identity, session)
 
 
 @router.post("/pairs", response_model=PairResponse, status_code=201)
@@ -223,6 +241,15 @@ async def revoke_pair(
         request_id=request_id_var.get(),
     )
     await session.commit()
+
+
+@router.post("/pairs/{pair_id}/delete", status_code=204)
+async def revoke_pair_via_post(
+    pair_id: int,
+    identity: PlatformIdentity = Depends(get_platform_identity),
+    session: AsyncSession = Depends(get_session),
+) -> None:
+    await revoke_pair(pair_id, identity, session)
 
 
 @router.get("/audit", response_model=list[AuditLogResponse])

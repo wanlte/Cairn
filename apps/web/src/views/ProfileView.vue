@@ -109,7 +109,10 @@ async function saveClaim(): Promise<void> {
 
 async function removeClaim(claim: ProfileClaim): Promise<void> {
   try {
-    await api.delete(`/profile/claims/${claim.id}`)
+    await api.deleteCompat<void>(
+      `/profile/claims/${claim.id}/delete`,
+      `/profile/claims/${claim.id}`,
+    )
     await load()
     workspace.notify('这条画像结论已不再保留', 'success')
   } catch (err) {

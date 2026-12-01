@@ -89,6 +89,16 @@ async def delete_workspace_task(
     return DeleteWithProfileResponse(profile_claims_removed=removed)
 
 
+@router.post("/tasks/{task_key}/delete", response_model=DeleteWithProfileResponse)
+async def delete_workspace_task_via_post(
+    task_key: str,
+    keep_profile: bool = Query(default=True),
+    session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+) -> DeleteWithProfileResponse:
+    return await delete_workspace_task(task_key, keep_profile, session, current_user)
+
+
 @router.get("/tasks/{task_key}/history", response_model=WorkspaceHistoryResponse)
 async def workspace_task_history(
     task_key: str,

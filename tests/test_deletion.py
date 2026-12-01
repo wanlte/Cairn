@@ -168,3 +168,31 @@ async def test_delete_task_is_idempotent(client, db_session):
 
     listing = await client.get("/api/v1/workspace/tasks", headers=headers)
     assert all(item["task_id"] != "task-already-deleted" for item in listing.json())
+
+
+async def test_delete_task_via_post_alias(client, db_session):
+    from apps.api.db.models.user import User
+
+    headers = await auth_headers(client, "del-task-post@example.com")
+    user = (
+        await db_session.execute(
+            select(User).where(User.email == "del-task-post@example.com")
+        )
+    ).scalar_one()
+    task = WorkspaceTask(
+        task_key="task-delete-via-post", user_id=user.id, status="DONE",
+        intent="free", user_message="用 POST 删除的对话",
+        conversation_ids_json=[],
+    )
+    db_session.add(task)
+    await db_session.commit()
+
+    result = await client.post(
+        "/api/v1/workspace/tasks/task-delete-via-post/delete?keep_profile=true",
+        headers=headers,
+    )
+    assert result.status_code == 200
+    assert result.json()["profile_claims_removed"] == 0
+
+    listing = await client.get("/api/v1/workspace/tasks", headers=headers)
+    assert all(item["task_id"] != "task-delete-via-post" for item in listing.json())

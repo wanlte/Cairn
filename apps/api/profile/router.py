@@ -102,3 +102,12 @@ async def delete_claim(
 ) -> None:
     await profile_service.delete_claim(session, current_user.id, claim_id)
     await session.commit()
+
+
+@router.post("/claims/{claim_id}/delete", status_code=204)
+async def delete_claim_via_post(
+    claim_id: int,
+    session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+) -> None:
+    await delete_claim(claim_id, session, current_user)

@@ -71,6 +71,15 @@ async def delete_counterfactual(
     await session.commit()
 
 
+@router.post("/counterfactuals/{entry_id}/delete", status_code=204)
+async def delete_counterfactual_via_post(
+    entry_id: int,
+    session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+) -> None:
+    await delete_counterfactual(entry_id, session, current_user)
+
+
 @router.get("/coverage")
 async def current_coverage(
     session: AsyncSession = Depends(get_session),

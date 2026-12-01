@@ -124,6 +124,16 @@ async def delete_review(
     return DeleteWithProfileResponse(profile_claims_removed=removed)
 
 
+@router.post("/{report_id}/delete", response_model=DeleteWithProfileResponse)
+async def delete_review_via_post(
+    report_id: int,
+    keep_profile: bool = Query(default=True),
+    session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+) -> DeleteWithProfileResponse:
+    return await delete_review(report_id, keep_profile, session, current_user)
+
+
 @router.post("/items/{item_id}/feedback", response_model=ReviewItemResponse)
 async def feedback_review_item(
     item_id: int,

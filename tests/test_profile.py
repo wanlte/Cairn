@@ -253,3 +253,27 @@ async def test_identity_background_requires_non_knowledge_evidence(client, monke
     assert response.status_code == 201
     groups = {item["group"] for item in response.json()["claims"]}
     assert "identity_background" not in groups
+
+
+async def test_delete_profile_claim_via_post(client, monkeypatch):
+    headers = await auth_headers(client, "profile-post-delete@x.com")
+    fragment_ids = await create_fragments(client, headers, monkeypatch)
+    patch_factory(
+        monkeypatch, "apps.api.profile.service", profile_output(fragment_ids[0])
+    )
+    generated = await client.post(
+        "/api/v1/profile/generate",
+        json={"period": "2026-W47", "provider": "deepseek"},
+        headers=headers,
+    )
+    claim = next(
+        item for item in generated.json()["claims"] if item["key"] == "验证习惯"
+    )
+
+    deleted = await client.post(
+        f"/api/v1/profile/claims/{claim['id']}/delete", headers=headers
+    )
+    assert deleted.status_code == 204
+
+    current = await client.get("/api/v1/profile/current", headers=headers)
+    assert all(item["id"] != claim["id"] for item in current.json()["claims"])

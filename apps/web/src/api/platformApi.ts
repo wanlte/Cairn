@@ -21,7 +21,11 @@ export const platformApi = {
   confirmPair: (pairId: number) =>
     api.post<PairRelationship>(`/platform/pairs/${pairId}/confirm`),
 
-  revokePair: (pairId: number) => api.delete(`/platform/pairs/${pairId}`),
+  revokePair: (pairId: number) =>
+    api.deleteCompat<void>(
+      `/platform/pairs/${pairId}/delete`,
+      `/platform/pairs/${pairId}`,
+    ),
 
   listConsents: (consentType?: string) =>
     api.get<ConsentRecord[]>(
@@ -31,5 +35,9 @@ export const platformApi = {
   grantConsent: (payload: GrantConsentPayload) =>
     api.post<ConsentRecord>('/platform/consents', { version: 'v1', ...payload }),
 
-  revokeConsent: (consentId: number) => api.delete(`/platform/consents/${consentId}`),
+  revokeConsent: (consentId: number) =>
+    api.deleteCompat<void>(
+      `/platform/consents/${consentId}/delete`,
+      `/platform/consents/${consentId}`,
+    ),
 }
