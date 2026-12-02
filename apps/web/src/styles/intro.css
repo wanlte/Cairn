@@ -76,45 +76,6 @@
   cursor: not-allowed;
 }
 
-/* ---------- 时间线 ---------- */
-.intro-timeline {
-  position: relative;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.intro-timeline::before {
-  content: '';
-  position: absolute;
-  left: 4.5px;
-  top: 8px;
-  bottom: 8px;
-  width: 1px;
-  background: #e4e8f0;
-}
-.intro-timeline-step {
-  position: relative;
-  padding: 0 0 40px 32px;
-}
-.intro-timeline-step:last-child {
-  padding-bottom: 0;
-}
-.intro-timeline-step::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 5px;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: #ffffff;
-  border: 2px solid #c7cdf2;
-}
-.intro-timeline-step.is-current::before {
-  background: #4f46e5;
-  border-color: #4f46e5;
-}
-
 /* ---------- hero 视差卡片 ---------- */
 .intro-hero-card {
   transform: translate3d(var(--intro-px, 0), var(--intro-py, 0), 0);

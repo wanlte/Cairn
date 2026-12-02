@@ -13,37 +13,59 @@ import {
 const MODEL_URL = 'https://motionsites.org/assets/prompt-media/fa96096e78c8153a70d2.glb'
 const FOV = 30
 const CAMERA_Z = 10
+const DEFAULT_HEADLINE = ['从记录', '到成长']
 
 export interface GlassCubeScene {
   setVisible: (visible: boolean) => void
+  setHeadline: (lines: string[]) => void
+  focusStep: (index: number) => void
   dispose: () => void
 }
 
-function drawHeadline(canvas: HTMLCanvasElement, width: number, height: number, dpr: number): void {
+const STEP_ROTATIONS: [number, number, number][] = [
+  [-0.5, 0.78, 0.24],
+  [-0.3, 1.75, 0.05],
+  [-0.62, 2.7, -0.18],
+  [-0.18, 3.65, 0.26],
+  [-0.55, 4.6, -0.1],
+  [-0.28, 5.55, 0.2],
+]
+
+function drawHeadline(
+  canvas: HTMLCanvasElement,
+  width: number,
+  height: number,
+  dpr: number,
+  lines: string[],
+): void {
   const ctx = canvas.getContext('2d')
   if (!ctx) return
   canvas.width = Math.round(width * dpr)
   canvas.height = Math.round(height * dpr)
 
-  ctx.fillStyle = '#0a0908'
+  const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height)
+  gradient.addColorStop(0, '#4f46e5')
+  gradient.addColorStop(0.52, '#6d5df6')
+  gradient.addColorStop(1, '#14b8a6')
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+  ctx.fillStyle = gradient
   ctx.fillRect(0, 0, canvas.width, canvas.height)
 
   const mobile = width < 768 || width / height < 1
-  const fs = Math.min(height * 0.16, width * (mobile ? 0.16 : 0.085))
-  const lines = ['从记录', '到成长']
+  const fs = Math.min(height * 0.2, width * (mobile ? 0.2 : 0.1))
   ctx.font = `800 ${fs}px "PingFang SC", "Microsoft YaHei", sans-serif`
   const widest = Math.max(...lines.map((line) => ctx.measureText(line).width))
-  const limit = width * (mobile ? 0.72 : 0.4)
+  const limit = width * (mobile ? 0.78 : 0.44)
   const fitted = widest > limit ? fs * (limit / widest) : fs
 
-  ctx.fillStyle = '#f3efe7'
+  ctx.fillStyle = '#ffffff'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'alphabetic'
   ctx.font = `800 ${fitted}px "PingFang SC", "Microsoft YaHei", sans-serif`
 
-  const cx = width * (mobile ? 0.5 : 0.505)
-  const cy = height * (mobile ? 0.45 : 0.468)
-  const gap = fitted * 1.07
+  const cx = width * 0.5
+  const cy = height * 0.5
+  const gap = fitted * 1.08
   const cap = fitted * 0.7
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
@@ -58,7 +80,7 @@ export function createGlassCubeScene(
   options: { onReady?: () => void } = {},
 ): GlassCubeScene {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false })
-  renderer.setClearColor(0x141210, 1)
+  renderer.setClearColor(0x4f46e5, 1)
   renderer.outputColorSpace = THREE.SRGBColorSpace
   const dpr = Math.min(window.devicePixelRatio || 1, 2)
   renderer.setPixelRatio(dpr)
@@ -97,11 +119,13 @@ export function createGlassCubeScene(
   bgScene.add(bgQuad)
 
   const rtType = THREE.HalfFloatType
-  let rtBack = new THREE.WebGLRenderTarget(1, 1, { type: rtType, colorSpace: THREE.SRGBColorSpace })
-  let rtFront = new THREE.WebGLRenderTarget(1, 1, { type: rtType, colorSpace: THREE.SRGBColorSpace })
+  const rtBack = new THREE.WebGLRenderTarget(1, 1, { type: rtType, colorSpace: THREE.SRGBColorSpace })
+  const rtFront = new THREE.WebGLRenderTarget(1, 1, { type: rtType, colorSpace: THREE.SRGBColorSpace })
 
   const frontUniforms = createGlassUniforms(rtFront.texture, resolution, false)
   const backUniforms = createGlassUniforms(rtBack.texture, resolution, true)
+  frontUniforms.uSaturation.value = 1.16
+  backUniforms.uSaturation.value = 1.16
   const frontMat = new THREE.ShaderMaterial({
     uniforms: frontUniforms,
     vertexShader: glassVertexShader,
@@ -119,8 +143,8 @@ export function createGlassCubeScene(
   const spinner = new THREE.Group()
   pivot.add(spinner)
   scene.add(pivot)
-  spinner.rotation.set(-0.5, 0.78, 0.24)
 
+  let headlineLines = [...DEFAULT_HEADLINE]
   let cubeMesh: THREE.Mesh | null = null
   let disposed = false
   let visible = true
@@ -132,6 +156,14 @@ export function createGlassCubeScene(
   let dragging = false
   let lastPointer = { x: 0, y: 0 }
   let spinRemaining = 0
+  let focusTarget: THREE.Quaternion | null = null
+
+  spinner.quaternion.setFromEuler(new THREE.Euler(...STEP_ROTATIONS[0]))
+
+  function renderHeadline(): void {
+    drawHeadline(headlineCanvas, width, height, dpr, headlineLines)
+    headlineTexture.needsUpdate = true
+  }
 
   function applyCube(geometry: THREE.BufferGeometry): void {
     if (disposed) return
@@ -180,15 +212,12 @@ export function createGlassCubeScene(
         }
         const merged = geometries.length === 1 ? geometries[0] : mergeGeometries(geometries)
         applyCube(merged || new RoundedBoxGeometry(1, 1, 1, 8, 0.12))
-        geometries.forEach((geometry, index) => {
+        geometries.forEach((geometry) => {
           if (geometry !== merged) geometry.dispose()
-          if (index >= 0 && merged && geometry === merged) return
         })
       },
       undefined,
-      () => {
-        applyCube(new RoundedBoxGeometry(1, 1, 1, 8, 0.12))
-      },
+      () => applyCube(new RoundedBoxGeometry(1, 1, 1, 8, 0.12)),
     )
   }
 
@@ -207,17 +236,15 @@ export function createGlassCubeScene(
     rtFront.setSize(bufferWidth, bufferHeight)
     resolution.set(bufferWidth, bufferHeight)
 
-    drawHeadline(headlineCanvas, width, height, dpr)
-    headlineTexture.needsUpdate = true
+    renderHeadline()
 
     const visH = 2 * Math.tan(THREE.MathUtils.degToRad(FOV) / 2) * CAMERA_Z
     const visW = visH * camera.aspect
-    const sx = width < 768 || width / height < 1 ? 0.5 : 0.517
-    const sy = width < 768 || width / height < 1 ? 0.45 : 0.488
-    pivot.position.set((sx - 0.5) * visW, (0.5 - sy) * visH, 0)
+    pivot.position.set(0, 0, 0)
     const mobile = width < 768 || width / height < 1
-    const px = Math.min(height * 0.56, width * (mobile ? 0.62 : 0.5))
+    const px = Math.min(height * 0.6, width * (mobile ? 0.62 : 0.56))
     pivot.scale.setScalar((px / height) * visH)
+    void visW
   }
 
   function render(): void {
@@ -254,29 +281,38 @@ export function createGlassCubeScene(
     const frames = dt * 60
 
     if (!dragging) {
-      const qy = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), velocityY * frames)
-      const qx = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), velocityX * frames)
-      spinner.quaternion.premultiply(qy).premultiply(qx)
-      const damp = Math.pow(0.94, frames)
-      velocityX *= damp
-      velocityY *= damp
+      if (focusTarget) {
+        spinner.quaternion.slerp(focusTarget, Math.min(1, 0.08 * frames))
+        if (spinner.quaternion.angleTo(focusTarget) < 0.002) {
+          spinner.quaternion.copy(focusTarget)
+          focusTarget = null
+          idleBlend = 0
+        }
+      } else {
+        const qy = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), velocityY * frames)
+        const qx = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), velocityX * frames)
+        spinner.quaternion.premultiply(qy).premultiply(qx)
+        const damp = Math.pow(0.94, frames)
+        velocityX *= damp
+        velocityY *= damp
 
-      idleBlend = Math.min(1, idleBlend + dt)
-      const idleY = 0.0035 * frames * idleBlend
-      const idleX = 0.0012 * frames * idleBlend
-      spinner.quaternion.premultiply(
-        new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), idleY),
-      )
-      spinner.quaternion.premultiply(
-        new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), idleX),
-      )
-
-      if (Math.abs(spinRemaining) > 0.0005) {
-        const step = spinRemaining * Math.min(1, 0.09 * frames)
+        idleBlend = Math.min(1, idleBlend + dt)
+        const idleY = 0.0024 * frames * idleBlend
+        const idleX = 0.0009 * frames * idleBlend
         spinner.quaternion.premultiply(
-          new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), step),
+          new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), idleY),
         )
-        spinRemaining -= step
+        spinner.quaternion.premultiply(
+          new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), idleX),
+        )
+
+        if (Math.abs(spinRemaining) > 0.0005) {
+          const step = spinRemaining * Math.min(1, 0.09 * frames)
+          spinner.quaternion.premultiply(
+            new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), step),
+          )
+          spinRemaining -= step
+        }
       }
     }
 
@@ -285,6 +321,7 @@ export function createGlassCubeScene(
 
   function onPointerDown(event: PointerEvent): void {
     dragging = true
+    focusTarget = null
     idleBlend = 0
     spinRemaining = 0
     velocityX = 0
@@ -301,9 +338,12 @@ export function createGlassCubeScene(
     lastPointer = { x: event.clientX, y: event.clientY }
     velocityY = dx
     velocityX = dy
-    const qy = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), dx)
-    const qx = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), dy)
-    spinner.quaternion.premultiply(qy).premultiply(qx)
+    spinner.quaternion.premultiply(
+      new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), dx),
+    )
+    spinner.quaternion.premultiply(
+      new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), dy),
+    )
   }
 
   function onPointerUp(event: PointerEvent): void {
@@ -319,8 +359,7 @@ export function createGlassCubeScene(
   }
 
   function onFontsReady(): void {
-    drawHeadline(headlineCanvas, width, height, dpr)
-    headlineTexture.needsUpdate = true
+    renderHeadline()
   }
 
   canvas.addEventListener('pointerdown', onPointerDown)
@@ -337,6 +376,18 @@ export function createGlassCubeScene(
   return {
     setVisible(next: boolean) {
       visible = next
+    },
+    setHeadline(lines: string[]) {
+      headlineLines = lines.length ? lines : [...DEFAULT_HEADLINE]
+      renderHeadline()
+    },
+    focusStep(index: number) {
+      const rotation = STEP_ROTATIONS[((index % STEP_ROTATIONS.length) + STEP_ROTATIONS.length) % STEP_ROTATIONS.length]
+      focusTarget = new THREE.Quaternion().setFromEuler(new THREE.Euler(...rotation))
+      idleBlend = 0
+      spinRemaining = 0
+      velocityX = 0
+      velocityY = 0
     },
     dispose() {
       disposed = true
