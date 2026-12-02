@@ -13,6 +13,7 @@ import {
   Sparkles,
 } from 'lucide-vue-next'
 import { reviewApi } from '../api/client'
+import { useViewTransition } from '../composables/useViewTransition'
 import type { AgentResult, ReviewReport } from '../types'
 import { friendlyVerdict, verdictTone } from '../utils/friendly'
 import {
@@ -27,6 +28,7 @@ import {
 const props = defineProps<{ result: AgentResult }>()
 const emit = defineEmits<{ (event: 'next'): void }>()
 const router = useRouter()
+const { navigate } = useViewTransition()
 
 const report = ref<ReviewReport | null>(null)
 const loading = ref(false)
@@ -76,12 +78,12 @@ watch(() => props.result.report_id, loadReport, { immediate: true })
 
 function openReport(): void {
   if (props.result.report_id == null) return
-  router.push({ name: 'report-detail', params: { id: props.result.report_id } })
+  navigate({ name: 'report-detail', params: { id: props.result.report_id } })
 }
 
 function handleNext(): void {
   if (props.result.kind === '复盘' && props.result.next_label === '更新画像') {
-    router.push({ name: 'profile', query: { generate: '1' } })
+    navigate({ name: 'profile', query: { generate: '1' } })
     return
   }
   emit('next')
@@ -89,7 +91,7 @@ function handleNext(): void {
 </script>
 
 <template>
-  <div class="animate-fade-up overflow-hidden rounded-[20px] border border-white/80 bg-white/90 shadow-soft">
+  <div class="hover-reveal animate-fade-up overflow-hidden rounded-[20px] border border-white/80 bg-white/90 shadow-soft tactile">
     <div class="h-1 bg-gradient-to-r from-brand via-brand-light to-brand-teal"></div>
     <div class="p-5 sm:p-6">
       <div class="mb-3 flex flex-wrap items-center gap-2">

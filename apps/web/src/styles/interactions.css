@@ -1,0 +1,173 @@
+.ui-ripple-host {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+  }
+
+  .ui-ripple-dot {
+    position: absolute;
+    z-index: -1;
+    border-radius: 9999px;
+    pointer-events: none;
+    background: radial-gradient(circle, rgba(79, 70, 229, .22), rgba(20, 184, 166, .08) 70%, transparent);
+    transform: scale(0);
+    opacity: .9;
+    animation: ui-ripple .62s cubic-bezier(.16, 1, .3, 1) forwards;
+  }
+
+  .hover-reveal .reveal-on-hover {
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity .22s ease, transform .22s ease;
+  }
+
+  .hover-reveal:hover .reveal-on-hover,
+  .hover-reveal:focus-within .reveal-on-hover {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .tactile {
+    transition: transform .18s cubic-bezier(.16, 1, .3, 1), box-shadow .18s ease, border-color .18s ease, opacity .18s ease;
+  }
+
+  .tactile:hover:not(:disabled) {
+    transform: translateY(-2px);
+  }
+
+  .tactile:active:not(:disabled) {
+    transform: scale(.98);
+  }
+
+  .tactile:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+  }
+
+  .btn {
+    transition: transform .18s cubic-bezier(.16, 1, .3, 1), filter .18s ease, opacity .18s ease;
+  }
+
+  .btn:active:not(:disabled) {
+    transform: scale(.98);
+  }
+
+  .ui-focus-ring:focus-visible {
+    outline: 2px solid #4f46e5;
+    outline-offset: 3px;
+  }
+
+  .skeleton {
+    position: relative;
+    overflow: hidden;
+    background: #eef1f6;
+    border-radius: 10px;
+  }
+
+.skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .65), transparent);
+  animation: ui-shimmer 1.3s infinite;
+}
+
+.vt-brand { view-transition-name: app-brand; }
+.vt-title { view-transition-name: page-title; }
+.vt-knowledge-card { view-transition-name: knowledge-card; }
+
+.custom-cursor-dot,
+.custom-cursor-ring {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 9999;
+  border-radius: 9999px;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.custom-cursor-dot {
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  background: #4f46e5;
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, .12);
+}
+
+.custom-cursor-ring {
+  width: 34px;
+  height: 34px;
+  margin: -17px 0 0 -17px;
+  border: 1px solid rgba(79, 70, 229, .45);
+  background: rgba(79, 70, 229, .05);
+  backdrop-filter: blur(2px);
+  transition: width .18s ease, height .18s ease, margin .18s ease, background .18s ease, border-color .18s ease;
+}
+
+.custom-cursor-ring.is-interactive {
+  width: 50px;
+  height: 50px;
+  margin: -25px 0 0 -25px;
+  border-color: rgba(20, 184, 166, .65);
+  background: rgba(20, 184, 166, .1);
+}
+
+html.custom-cursor,
+html.custom-cursor body,
+html.custom-cursor button,
+html.custom-cursor a,
+html.custom-cursor [role='button'],
+html.custom-cursor .hover-reveal {
+  cursor: none !important;
+}
+
+html.custom-cursor input,
+html.custom-cursor textarea,
+html.custom-cursor select {
+  cursor: text !important;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: .26s;
+  animation-timing-function: cubic-bezier(.16, 1, .3, 1);
+}
+
+::view-transition-old(app-brand),
+::view-transition-new(app-brand),
+::view-transition-old(page-title),
+::view-transition-new(page-title),
+::view-transition-old(knowledge-card),
+::view-transition-new(knowledge-card) {
+  animation-duration: .32s;
+  animation-timing-function: cubic-bezier(.16, 1, .3, 1);
+}
+
+@keyframes ui-ripple {
+  to { transform: scale(1); opacity: 0; }
+}
+
+@keyframes ui-shimmer {
+  to { transform: translateX(100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-ripple-dot,
+  .skeleton::after { display: none; }
+  .hover-reveal .reveal-on-hover,
+  .hover-reveal:hover .reveal-on-hover,
+  .hover-reveal:focus-within .reveal-on-hover { opacity: 1; transform: none; }
+  .tactile,
+  .tactile:hover:not(:disabled),
+  .tactile:active:not(:disabled) { transform: none; }
+  ::view-transition-old(root),
+  ::view-transition-new(root),
+  ::view-transition-old(app-brand),
+  ::view-transition-new(app-brand),
+  ::view-transition-old(page-title),
+  ::view-transition-new(page-title),
+  ::view-transition-old(knowledge-card),
+  ::view-transition-new(knowledge-card) { animation-duration: .01ms; }
+}

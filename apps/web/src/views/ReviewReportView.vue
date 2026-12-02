@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, ArrowRight, BarChart3, BookOpen, Download, FileText, LoaderCircle, Trash2 } from 'lucide-vue-next'
 import { reviewApi } from '../api/client'
+import { useViewTransition } from '../composables/useViewTransition'
 import { renderInteractiveReportHtml } from '../reports/interactiveReportHtml'
 import { toStoryPayload } from '../reports/storyModel'
 import { workspace } from '../stores/workspace'
@@ -22,6 +23,7 @@ interface ActionToggle {
 
 const route = useRoute()
 const router = useRouter()
+const { navigate } = useViewTransition()
 
 const reports = ref<ReviewReport[]>([])
 const current = ref<ReviewReport | null>(null)
@@ -80,7 +82,7 @@ async function confirmDelete(keepProfile: boolean): Promise<void> {
     workspace.notify(`复盘已删除${suffix}`, 'success')
     deleteTarget.value = null
     if (current.value?.id === target.id) {
-      await router.push({ name: 'reports' })
+      await navigate({ name: 'reports' })
     }
     await load()
   } catch (err) {
@@ -97,11 +99,11 @@ watch(reportId, () => {
 })
 
 function openReport(id: number): void {
-  router.push({ name: 'report-detail', params: { id } })
+  navigate({ name: 'report-detail', params: { id } })
 }
 
 function goBack(): void {
-  router.push({ name: 'reports' })
+  navigate({ name: 'reports' })
 }
 
 async function applyActionToggle(value: ActionToggle): Promise<void> {
@@ -211,7 +213,7 @@ function exportReport(): void {
           <FileText :size="28" class="mx-auto mb-3 text-brand/60" />
           <p class="text-[15px] font-medium text-ink">还没有复盘记录</p>
           <p class="mt-1.5 text-[13px] text-[#8b93a7]">回到对话页交给我一份对话文件，就能生成第一份看得见的复盘</p>
-          <button type="button" class="btn small mt-5" @click="router.push({ name: 'home' })">去对话</button>
+          <button type="button" class="btn small mt-5 tactile ui-focus-ring" @click="navigate({ name: 'home' })">去对话</button>
         </div>
 
         <div v-else class="space-y-4">

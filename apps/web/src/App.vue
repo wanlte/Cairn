@@ -7,9 +7,12 @@ import { workspace } from './stores/workspace'
 import AccountSettingsDialog from './components/AccountSettingsDialog.vue'
 import ModelQuickPanel from './components/ModelQuickPanel.vue'
 import UserMenu from './components/UserMenu.vue'
+import GlobalInteractionLayer from './components/interaction/GlobalInteractionLayer.vue'
+import { useViewTransition } from './composables/useViewTransition'
 
 const route = useRoute()
 const router = useRouter()
+const { navigate } = useViewTransition()
 const modelOpen = ref(false)
 const settingsOpen = ref(false)
 const mobileNav = ref(false)
@@ -27,13 +30,13 @@ const modelSummary = computed(() => {
 
 function go(name: 'home' | 'profile' | 'reports' | 'data' | 'knowledge' | 'lab' | 'metrics' | 'intro'): void {
   mobileNav.value = false
-  router.push({ name })
+  navigate({ name })
 }
 
 function logout(): void {
   workspace.reset()
   auth.logout()
-  router.push({ name: 'login' })
+  navigate({ name: 'login' })
 }
 
 onMounted(() => {
@@ -42,6 +45,7 @@ onMounted(() => {
 </script>
 
 <template>
+  <GlobalInteractionLayer />
   <div v-if="route.name === 'intro'">
     <router-view />
   </div>
@@ -51,7 +55,7 @@ onMounted(() => {
   <div v-else class="min-h-screen bg-canvas">
     <header class="fixed inset-x-0 top-0 z-40 h-[68px] border-b border-white/70 bg-white/80 backdrop-blur-xl">
       <div class="mx-auto flex h-full max-w-[1440px] items-center justify-between px-5">
-        <button type="button" class="flex items-center gap-2.5" @click="go('home')">
+        <button type="button" class="vt-brand tactile ui-focus-ring flex items-center gap-2.5" @click="go('home')">
           <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-brand to-brand-teal text-white shadow-glow">
             <Sparkles :size="18" />
           </span>
@@ -63,7 +67,7 @@ onMounted(() => {
         <nav class="hidden items-center gap-1 rounded-full bg-[#f1f3fa] p-1 sm:flex" :class="mobileNav && '!flex absolute left-4 right-4 top-[62px] z-50 flex-col rounded-2xl bg-white p-2 shadow-soft'">
           <button
             type="button"
-            class="rounded-full px-5 py-1.5 text-[13px] font-semibold transition-all duration-200"
+            class="tactile ui-focus-ring rounded-full px-5 py-1.5 text-[13px] font-semibold transition-all duration-200"
             :class="onHome ? 'bg-white text-brand shadow-sm' : 'text-[#7a839a] hover:text-ink'"
             @click="go('home')"
           >
@@ -71,7 +75,7 @@ onMounted(() => {
           </button>
           <button
             type="button"
-            class="rounded-full px-5 py-1.5 text-[13px] font-semibold transition-all duration-200"
+            class="tactile ui-focus-ring rounded-full px-5 py-1.5 text-[13px] font-semibold transition-all duration-200"
             :class="route.name === 'profile' ? 'bg-white text-brand shadow-sm' : 'text-[#7a839a] hover:text-ink'"
             @click="go('profile')"
           >
@@ -79,7 +83,7 @@ onMounted(() => {
           </button>
           <button
             type="button"
-            class="rounded-full px-5 py-1.5 text-[13px] font-semibold transition-all duration-200"
+            class="tactile ui-focus-ring rounded-full px-5 py-1.5 text-[13px] font-semibold transition-all duration-200"
             :class="onKnowledge ? 'bg-white text-brand shadow-sm' : 'text-[#7a839a] hover:text-ink'"
             @click="go('knowledge')"
           >
@@ -87,7 +91,7 @@ onMounted(() => {
           </button>
           <button
             type="button"
-            class="rounded-full px-5 py-1.5 text-[13px] font-semibold transition-all duration-200"
+            class="tactile ui-focus-ring rounded-full px-5 py-1.5 text-[13px] font-semibold transition-all duration-200"
             :class="onData ? 'bg-white text-brand shadow-sm' : 'text-[#7a839a] hover:text-ink'"
             @click="go('data')"
           >
@@ -95,7 +99,7 @@ onMounted(() => {
           </button>
           <button
             type="button"
-            class="rounded-full px-5 py-1.5 text-[13px] font-semibold transition-all duration-200"
+            class="tactile ui-focus-ring rounded-full px-5 py-1.5 text-[13px] font-semibold transition-all duration-200"
             :class="onReports ? 'bg-white text-brand shadow-sm' : 'text-[#7a839a] hover:text-ink'"
             @click="go('reports')"
           >
@@ -107,7 +111,7 @@ onMounted(() => {
           <div class="relative">
             <button
               type="button"
-              class="hidden items-center gap-1.5 rounded-full border border-[#e4e8f0] bg-white/80 px-3 py-2 text-[12px] font-medium text-[#5b6478] transition-colors hover:border-brand/40 hover:text-brand sm:flex"
+              class="tactile ui-focus-ring hidden items-center gap-1.5 rounded-full border border-[#e4e8f0] bg-white/80 px-3 py-2 text-[12px] font-medium text-[#5b6478] transition-colors hover:border-brand/40 hover:text-brand sm:flex"
               @click="modelOpen = !modelOpen"
             >
               <SlidersHorizontal :size="14" />
@@ -129,7 +133,7 @@ onMounted(() => {
             @intro="go('intro')"
             @metrics="go('metrics')"
             @lab="go('lab')"
-            @privacy="router.push({ name: 'privacy-settings' })"
+            @privacy="navigate({ name: 'privacy-settings' })"
             @logout="logout"
           />
         </div>

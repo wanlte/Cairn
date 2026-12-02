@@ -38,7 +38,7 @@ function run(action: 'settings' | 'intro' | 'logout' | 'metrics' | 'lab' | 'priv
   <div ref="root" class="relative">
     <button
       type="button"
-      class="flex items-center gap-2 rounded-full border border-[#e4e8f0] bg-white/80 py-1 pl-1 pr-2.5 text-[12px] font-semibold text-ink transition-colors hover:border-brand/40"
+      class="tactile ui-focus-ring flex items-center gap-2 rounded-full border border-[#e4e8f0] bg-white/80 py-1 pl-1 pr-2.5 text-[12px] font-semibold text-ink transition-colors hover:border-brand/40"
       :aria-expanded="open"
       aria-label="用户菜单"
       @click="open = !open"

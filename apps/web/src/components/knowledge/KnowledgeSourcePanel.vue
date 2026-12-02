@@ -61,8 +61,11 @@ function submit(): void {
       <li
         v-for="source in sources"
         :key="source.id"
-        class="group cursor-pointer rounded-[14px] border border-[#eef0f6] bg-white p-3.5 transition-all hover:border-brand/30 hover:shadow-soft"
+        class="hover-reveal ui-focus-ring group cursor-pointer rounded-[14px] border border-[#eef0f6] bg-white p-3.5 transition-all hover:border-brand/30 hover:shadow-soft"
+        tabindex="0"
+        data-ripple
         @click="emit('select', source)"
+        @keydown.enter="emit('select', source)"
       >
         <div class="flex items-start justify-between gap-3">
           <div class="min-w-0 flex-1">
@@ -76,7 +79,7 @@ function submit(): void {
           </div>
           <button
             type="button"
-            class="flex shrink-0 items-center gap-1 rounded-lg border border-[#e4e8f0] px-2.5 py-1.5 text-[12px] font-medium text-brand transition-colors hover:border-brand/40"
+            class="tactile ui-focus-ring flex shrink-0 items-center gap-1 rounded-lg border border-[#e4e8f0] px-2.5 py-1.5 text-[12px] font-medium text-brand transition-colors hover:border-brand/40"
             :disabled="busy || !source.is_enabled"
             @click.stop="emit('scan', source)"
           >

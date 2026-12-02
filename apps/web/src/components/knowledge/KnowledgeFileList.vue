@@ -30,7 +30,7 @@ function statusLabel(status: string): string {
       <li
         v-for="file in files"
         :key="file.id"
-        class="flex items-center gap-2.5 rounded-[12px] border border-transparent px-2.5 py-2 transition-colors hover:border-[#eef0f6] hover:bg-[#f8fafc]"
+        class="hover-reveal flex items-center gap-2.5 rounded-[12px] border border-transparent px-2.5 py-2 transition-colors hover:border-[#eef0f6] hover:bg-[#f8fafc]"
       >
         <FileText :size="14" class="shrink-0 text-muted" />
         <div class="min-w-0 flex-1">

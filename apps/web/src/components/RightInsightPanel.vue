@@ -3,11 +3,13 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowRight, Compass, LoaderCircle, RotateCw, Sparkles } from 'lucide-vue-next'
 import { api } from '../api/client'
+import { useViewTransition } from '../composables/useViewTransition'
 import { workspace } from '../stores/workspace'
 import { DIRECTION_LABELS } from '../utils/direction'
 import type { ProfileClaim, ProfileSnapshot } from '../types'
 
 const router = useRouter()
+const { navigate } = useViewTransition()
 const snapshot = ref<ProfileSnapshot | null>(null)
 const loading = ref(false)
 const failed = ref(false)
@@ -53,7 +55,7 @@ async function loadProfile(): Promise<void> {
 }
 
 function openProfile(): void {
-  void router.push({ name: 'profile' })
+  void navigate({ name: 'profile' })
 }
 
 onMounted(() => {

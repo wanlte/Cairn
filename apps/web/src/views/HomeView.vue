@@ -6,11 +6,13 @@ import ChatComposer from '../components/ChatComposer.vue'
 import HistorySidebar from '../components/HistorySidebar.vue'
 import ResultCard from '../components/ResultCard.vue'
 import RightInsightPanel from '../components/RightInsightPanel.vue'
+import { useViewTransition } from '../composables/useViewTransition'
 import { workspace } from '../stores/workspace'
 import { fileSizeText, friendlyStageMessage } from '../utils/friendly'
 import type { AgentRoleLabel, ConversationMessage, UploadFileState } from '../types'
 
 const router = useRouter()
+const { navigate } = useViewTransition()
 
 onMounted(() => {
   workspace.loadQuickModels()
@@ -204,8 +206,8 @@ function downloadArtifact(message: ConversationMessage): void {
             <div class="mt-3 flex flex-wrap gap-2">
               <button
                 type="button"
-                class="btn small"
-                @click="router.push({ name: 'html-artifact', params: { messageId: message.id } })"
+                class="btn small tactile ui-focus-ring"
+                @click="navigate({ name: 'html-artifact', params: { messageId: message.id } })"
               >
                 打开完整卡片
               </button>

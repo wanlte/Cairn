@@ -127,11 +127,11 @@ onBeforeUnmount(() => clearInterval(timer))
             <BookOpen :size="20" />
           </span>
           <div>
-            <h1 class="text-[30px] font-semibold tracking-tight text-ink">知识库</h1>
+            <h1 class="vt-title text-[30px] font-semibold tracking-tight text-ink">知识库</h1>
             <p class="mt-0.5 text-[13px] text-muted">把本地文件变成可检索、可问答、可回顾的私人记忆。</p>
           </div>
         </div>
-        <button type="button" class="btn ghost small" :disabled="loadingSources" @click="loadSources">
+        <button type="button" class="btn ghost small tactile ui-focus-ring" :disabled="loadingSources" @click="loadSources">
           <LoaderCircle v-if="loadingSources" :size="14" class="animate-spin" />
           <RefreshCw v-else :size="14" />
           刷新
@@ -157,7 +157,7 @@ onBeforeUnmount(() => clearInterval(timer))
           <div class="mb-4 flex w-fit rounded-full border border-[#e4e8f0] bg-white p-1">
             <button
               type="button"
-              class="flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[13px] font-semibold transition-all"
+              class="tactile ui-focus-ring flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[13px] font-semibold transition-all"
               :class="tab === 'search' ? 'bg-brand text-white shadow-sm' : 'text-muted hover:text-ink'"
               @click="tab = 'search'"
             >
@@ -165,7 +165,7 @@ onBeforeUnmount(() => clearInterval(timer))
             </button>
             <button
               type="button"
-              class="flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[13px] font-semibold transition-all"
+              class="tactile ui-focus-ring flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[13px] font-semibold transition-all"
               :class="tab === 'insights' ? 'bg-brand text-white shadow-sm' : 'text-muted hover:text-ink'"
               @click="tab = 'insights'"
             >
