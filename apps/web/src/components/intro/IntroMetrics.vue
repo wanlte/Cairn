@@ -54,36 +54,31 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="intro-card p-7 sm:p-10" data-reveal @mouseenter="paused = true" @mouseleave="paused = false">
-    <div class="flex items-center gap-2 text-[12px] font-semibold tracking-wider text-[color:var(--accent-2)]">
-      <BarChart3 :size="14" /> 真实系统规模 · Real Scale
-    </div>
-
-    <div class="mt-8 flex flex-wrap items-end gap-x-12 gap-y-8">
+  <div
+    class="rounded-[28px] border border-white bg-gradient-to-br from-[#eef0ff] via-white to-[#e7f6f3] p-8 shadow-soft sm:p-12"
+    data-reveal
+    @mouseenter="paused = true"
+    @mouseleave="paused = false"
+  >
+    <div class="flex items-center gap-2 text-[12px] font-semibold text-brand"><BarChart3 :size="15" /> 真实系统规模</div>
+    <div class="mt-8 flex flex-wrap items-end gap-6">
       <div class="min-w-[220px]">
-        <p class="intro-metric-value">
-          {{ display }}<span class="intro-metric-suffix">{{ current.suffix }}</span>
-        </p>
-        <p class="mt-4 text-[15px] text-[color:var(--ink)]">{{ current.label }}</p>
-        <p class="mt-1 text-[12px] text-[color:var(--muted)]">{{ current.note }}</p>
+        <p class="text-[68px] font-semibold leading-none tracking-tight text-ink">{{ display }}<span class="ml-1 text-[24px] text-brand">{{ current.suffix }}</span></p>
+        <p class="mt-3 text-[15px] text-muted">{{ current.label }}</p>
       </div>
-
       <div class="flex flex-1 flex-wrap gap-2">
         <button
           v-for="(metric, index) in props.metrics"
           :key="metric.label"
           type="button"
-          class="intro-metric-tab"
-          :class="{ 'is-active': index === active }"
+          class="rounded-full px-4 py-2 text-[12px] font-semibold transition-all"
+          :class="index === active ? 'bg-brand text-white shadow-glow' : 'bg-white text-muted hover:text-brand'"
           @click="show(index)"
         >
           {{ metric.label }}
         </button>
       </div>
     </div>
-
-    <p class="mt-9 border-t border-[color:var(--line)] pt-4 text-[12px] text-[color:var(--faint)]">
-      数字来自产品已完成的迭代与结构，不编造用户量或营收。
-    </p>
+    <p class="mt-8 text-[12px] text-muted">数字来自产品已完成的迭代与结构，不编造用户量或营收。</p>
   </div>
 </template>

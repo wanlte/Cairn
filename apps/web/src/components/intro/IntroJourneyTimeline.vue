@@ -5,7 +5,7 @@ defineProps<{ journey: IntroJourneyStep[] }>()
 </script>
 
 <template>
-  <ol class="intro-timeline mt-10">
+  <ol class="intro-timeline mt-8">
     <li
       v-for="(step, index) in journey"
       :key="step.title"
@@ -15,14 +15,11 @@ defineProps<{ journey: IntroJourneyStep[] }>()
       :data-reveal-index="index"
     >
       <div class="flex items-center gap-3">
-        <span class="intro-timeline-index">{{ step.index }}</span>
-        <span class="inline-flex h-8 w-8 items-center justify-center border border-[color:var(--line)] bg-[color:var(--paper-3)] text-[color:var(--accent)]">
-          <component :is="step.icon" :size="16" />
-        </span>
+        <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-brand/10 text-brand"><component :is="step.icon" :size="18" /></span>
+        <h3 class="text-[16px] font-semibold text-ink">{{ step.title }}</h3>
       </div>
-      <h3 class="intro-timeline-title">{{ step.title }}</h3>
-      <p class="intro-timeline-desc">{{ step.detail }}</p>
-      <p class="intro-timeline-note">{{ step.desc }}</p>
+      <p class="mt-1 text-[12px] text-muted">{{ step.desc }}</p>
+      <p class="mt-2 text-[13px] leading-relaxed text-[#5b6478]">{{ step.detail }}</p>
     </li>
   </ol>
 </template>

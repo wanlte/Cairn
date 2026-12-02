@@ -25,65 +25,58 @@ function onCta(): void {
 </script>
 
 <template>
-  <div ref="root" class="intro">
-    <header class="intro-header fixed inset-x-0 top-0 z-50 h-[64px]">
+  <div ref="root" class="intro min-h-screen bg-canvas text-ink">
+    <header class="fixed inset-x-0 top-0 z-50 h-[68px] border-b border-white/70 bg-white/80 backdrop-blur-xl">
       <div class="mx-auto flex h-full max-w-[1180px] items-center justify-between px-5">
-        <button type="button" class="vt-brand ui-focus-ring tactile flex items-center gap-2.5" @click="onCta">
-          <span class="flex h-9 w-9 items-center justify-center bg-[color:var(--ink)] text-[color:var(--paper-2)]">
+        <button type="button" class="vt-brand ui-focus-ring flex items-center gap-2.5 tactile" @click="onCta">
+          <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-brand to-brand-teal text-white shadow-glow">
             <Sparkles :size="18" />
           </span>
-          <span class="intro-serif text-[17px] font-semibold tracking-tight">Cairn</span>
+          <span class="text-[17px] font-semibold tracking-tight">Cairn</span>
         </button>
-        <nav class="hidden items-center gap-7 md:flex">
-          <a href="#features" class="intro-nav-link">产品能力</a>
-          <a href="#numbers" class="intro-nav-link">数字亮点</a>
-          <a href="#journey" class="intro-nav-link">体验路径</a>
+        <nav class="hidden items-center gap-5 text-[13px] text-muted md:flex">
+          <a href="#features" class="transition-colors hover:text-brand">产品能力</a>
+          <a href="#numbers" class="transition-colors hover:text-brand">数字亮点</a>
+          <a href="#journey" class="transition-colors hover:text-brand">体验路径</a>
         </nav>
-        <button type="button" class="intro-cta-primary !px-4 !py-2 text-[13px]" @click="onCta">
+        <button type="button" class="tactile ui-focus-ring inline-flex items-center gap-1.5 rounded-full bg-brand px-4 py-2 text-[13px] font-semibold text-white shadow-glow" @click="onCta">
           {{ ctaLabel }} <ArrowRight :size="14" />
         </button>
       </div>
     </header>
 
-    <main class="pt-[64px]">
+    <main class="pt-[68px]">
       <IntroHero :cta-label="ctaLabel" @cta="onCta" />
 
       <section id="features" class="mx-auto max-w-[1180px] px-5 py-16">
-        <p class="intro-eyebrow" data-reveal>核心能力 · Core Capabilities</p>
-        <h2 class="intro-section-title" data-reveal data-reveal-index="1">从记录到成长，一条线走完</h2>
-        <p class="intro-section-lead" data-reveal data-reveal-index="2">每个能力都围绕一件事：让你的复盘能读懂、能追问、能带走。</p>
+        <p class="eyebrow" data-reveal>CORE CAPABILITIES</p>
+        <h2 class="text-[30px] font-semibold" data-reveal data-reveal-index="1">从记录到成长，一条线走完</h2>
+        <p class="mt-2 text-[14px] text-muted" data-reveal data-reveal-index="2">每个能力都围绕一件事：让你的复盘能读懂、能追问、能带走。</p>
         <IntroCapabilityCarousel :features="introFeatures" />
       </section>
 
       <section id="numbers" class="mx-auto max-w-[1180px] px-5 py-16">
-        <p class="intro-eyebrow" data-reveal>数字亮点 · Numbers</p>
-        <h2 class="intro-section-title" data-reveal data-reveal-index="1">一些看得见的刻度</h2>
-        <p class="intro-section-lead" data-reveal data-reveal-index="2">数字只反映产品已经完成的迭代与结构，而非商业规模。</p>
-        <div class="mt-8">
-          <IntroMetrics :metrics="introMetrics" />
-        </div>
+        <IntroMetrics :metrics="introMetrics" />
       </section>
 
       <section id="journey" class="mx-auto max-w-[1180px] px-5 py-16">
-        <p class="intro-eyebrow" data-reveal>体验路径 · How It Works</p>
-        <h2 class="intro-section-title" data-reveal data-reveal-index="1">六步，把对话与文件变成故事</h2>
+        <p class="eyebrow" data-reveal>HOW IT WORKS</p>
+        <h2 class="text-[30px] font-semibold" data-reveal data-reveal-index="1">六步，把对话与文件变成故事</h2>
         <IntroJourneyTimeline :journey="introJourney" />
       </section>
 
       <section class="mx-auto max-w-[1180px] px-5 pb-20">
-        <div class="intro-card flex flex-col items-start gap-6 p-8 sm:flex-row sm:items-center sm:justify-between sm:p-10" data-reveal>
-          <div>
-            <h2 class="intro-section-title !text-[28px]">下一次复盘，就从一次对话开始</h2>
-            <p class="mt-2 text-[14px] text-[color:var(--muted)]">把经历留下来，把变化看清楚，把下一步带走。</p>
-          </div>
-          <button type="button" class="intro-cta-primary shrink-0" @click="onCta">
+        <div class="rounded-[28px] bg-gradient-to-r from-brand via-brand-light to-brand-teal px-8 py-12 text-center text-white shadow-glow" data-reveal>
+          <h2 class="text-[30px] font-semibold">下一次复盘，就从一次对话开始</h2>
+          <p class="mt-3 text-[14px] text-white/85">把经历留下来，把变化看清楚，把下一步带走。</p>
+          <button type="button" class="tactile ui-focus-ring mt-7 inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-[14px] font-semibold text-brand" @click="onCta">
             {{ ctaLabel }} <ArrowRight :size="16" />
           </button>
         </div>
       </section>
     </main>
 
-    <footer class="border-t border-[color:var(--line)] py-6 text-center text-[12px] text-[color:var(--faint)]">
+    <footer class="border-t border-line bg-white/70 py-6 text-center text-[12px] text-muted">
       Cairn · 记录留在这里，随时回来对照自己走过的一段路
     </footer>
   </div>

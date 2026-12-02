@@ -94,14 +94,13 @@ onBeforeUnmount(() => {
       @focusout="paused = false"
     >
       <article v-for="feature in props.features" :key="feature.title" class="intro-carousel-slide">
-        <div class="intro-card flex h-full flex-col p-6">
-          <div class="flex items-start justify-between">
-            <span class="intro-feature-icon"><component :is="feature.icon" :size="20" /></span>
-            <span class="intro-card-index">{{ feature.index }}</span>
-          </div>
-          <h3 class="intro-serif mt-5 text-[18px] font-semibold">{{ feature.title }}</h3>
-          <p class="mt-2.5 text-[13px] leading-relaxed text-[color:var(--muted)]">{{ feature.desc }}</p>
-          <span class="intro-feature-hint">进入能力 <ArrowRight :size="12" /></span>
+        <div class="hover-reveal tactile group flex h-full flex-col rounded-[22px] border border-white bg-white/85 p-6 shadow-soft backdrop-blur-sm">
+          <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-brand/15 to-brand-teal/15 text-brand transition-transform group-hover:scale-110">
+            <component :is="feature.icon" :size="20" />
+          </span>
+          <h3 class="mt-4 text-[17px] font-semibold text-ink">{{ feature.title }}</h3>
+          <p class="mt-2 text-[13px] leading-relaxed text-muted">{{ feature.desc }}</p>
+          <span class="reveal-on-hover mt-3 inline-flex items-center gap-1 text-[12px] font-semibold text-brand">了解更多 <ArrowRight :size="12" /></span>
         </div>
       </article>
     </div>
