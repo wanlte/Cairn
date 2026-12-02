@@ -49,9 +49,9 @@ function onCta(): void {
       <IntroHero :cta-label="ctaLabel" @cta="onCta" />
 
       <section id="features" class="mx-auto max-w-[1180px] px-5 py-16">
-        <p class="eyebrow" data-reveal>CORE CAPABILITIES</p>
-        <h2 class="text-[30px] font-semibold" data-reveal data-reveal-index="1">从记录到成长，一条线走完</h2>
-        <p class="mt-2 text-[14px] text-muted" data-reveal data-reveal-index="2">每个能力都围绕一件事：让你的复盘能读懂、能追问、能带走。</p>
+        <p class="eyebrow">CORE CAPABILITIES</p>
+        <h2 class="text-[30px] font-semibold">从记录到成长，一条线走完</h2>
+        <p class="mt-2 text-[14px] text-muted">每个能力都围绕一件事：让你的复盘能读懂、能追问、能带走。</p>
         <IntroCapabilityCarousel :features="introFeatures" />
       </section>
 
@@ -60,13 +60,13 @@ function onCta(): void {
       </section>
 
       <section id="journey" class="mx-auto max-w-[1180px] px-5 py-16">
-        <p class="eyebrow" data-reveal>HOW IT WORKS</p>
-        <h2 class="text-[30px] font-semibold" data-reveal data-reveal-index="1">六步，把对话与文件变成故事</h2>
+        <p class="eyebrow">HOW IT WORKS</p>
+        <h2 class="text-[30px] font-semibold">六步，把对话与文件变成故事</h2>
         <IntroJourneyTimeline :journey="introJourney" />
       </section>
 
       <section class="mx-auto max-w-[1180px] px-5 pb-20">
-        <div class="rounded-[28px] bg-gradient-to-r from-brand via-brand-light to-brand-teal px-8 py-12 text-center text-white shadow-glow" data-reveal>
+        <div class="rounded-[28px] bg-gradient-to-r from-brand via-brand-light to-brand-teal px-8 py-12 text-center text-white shadow-glow">
           <h2 class="text-[30px] font-semibold">下一次复盘，就从一次对话开始</h2>
           <p class="mt-3 text-[14px] text-white/85">把经历留下来，把变化看清楚，把下一步带走。</p>
           <button type="button" class="tactile ui-focus-ring mt-7 inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-[14px] font-semibold text-brand" @click="onCta">

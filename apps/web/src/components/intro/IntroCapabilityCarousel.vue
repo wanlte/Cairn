@@ -16,6 +16,9 @@ let inView = false
 
 const canPrev = computed(() => progress.value > 0.02)
 const canNext = computed(() => progress.value < 0.98)
+const activeDot = computed(() =>
+  Math.min(props.features.length - 1, Math.round(progress.value * (props.features.length - 1))),
+)
 
 function updateProgress(): void {
   const el = track.value
@@ -33,6 +36,16 @@ function scrollByDirection(direction: 1 | -1): void {
   track.value?.scrollBy({
     left: direction * stepWidth(),
     behavior: reducedMotion.value ? 'auto' : 'smooth',
+  })
+}
+
+function scrollToIndex(index: number): void {
+  const el = track.value
+  const card = el?.children[index] as HTMLElement | undefined
+  card?.scrollIntoView({
+    behavior: reducedMotion.value ? 'auto' : 'smooth',
+    inline: 'center',
+    block: 'nearest',
   })
 }
 
@@ -95,6 +108,7 @@ onBeforeUnmount(() => {
     >
       <article v-for="feature in props.features" :key="feature.title" class="intro-carousel-slide">
         <div class="hover-reveal tactile group flex h-full flex-col rounded-[22px] border border-white bg-white/85 p-6 shadow-soft backdrop-blur-sm">
+          <span class="mb-4 inline-flex w-fit rounded-full bg-brand/10 px-2.5 py-1 text-[11px] font-semibold text-brand">{{ feature.index }}</span>
           <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-brand/15 to-brand-teal/15 text-brand transition-transform group-hover:scale-110">
             <component :is="feature.icon" :size="20" />
           </span>
@@ -106,8 +120,18 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="mt-3 flex items-center justify-between gap-4">
-      <div class="intro-carousel-progress flex-1" aria-hidden="true">
-        <span :style="{ transform: `scaleX(${progress})` }"></span>
+      <div class="flex flex-1 items-center gap-2" role="tablist" aria-label="能力导航">
+        <button
+          v-for="(feature, index) in props.features"
+          :key="feature.title"
+          type="button"
+          role="tab"
+          class="intro-carousel-dot"
+          :class="{ 'is-active': index === activeDot }"
+          :aria-label="`第 ${index + 1} 个能力：${feature.title}`"
+          :aria-selected="index === activeDot"
+          @click="scrollToIndex(index)"
+        ></button>
       </div>
       <div class="flex items-center gap-2">
         <button type="button" class="intro-carousel-arrow" :disabled="!canPrev" aria-label="上一个能力" @click="scrollByDirection(-1)">

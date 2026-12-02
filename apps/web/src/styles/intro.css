@@ -35,19 +35,22 @@
   scroll-snap-align: center;
 }
 
-.intro-carousel-progress {
-  height: 2px;
+.intro-carousel-dot {
+  width: 18px;
+  height: 4px;
+  padding: 0;
+  border: 0;
   border-radius: 999px;
-  background: #eef1f6;
-  overflow: hidden;
+  background: #e4e8f0;
+  cursor: pointer;
+  transition: width 0.25s ease, background 0.25s ease;
 }
-.intro-carousel-progress > span {
-  display: block;
-  height: 100%;
-  border-radius: 999px;
+.intro-carousel-dot:hover {
+  background: #a5b4fc;
+}
+.intro-carousel-dot.is-active {
+  width: 40px;
   background: linear-gradient(90deg, #4f46e5, #14b8a6);
-  transform-origin: left center;
-  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .intro-carousel-arrow {

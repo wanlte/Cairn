@@ -14,8 +14,9 @@ export function useReveal(
   root: Ref<HTMLElement | null>,
   options: RevealOptions = {},
 ): void {
-  const { threshold = 0.12, staggerStep = 70, reducedMotion = false } = options
+  const { threshold = 0, staggerStep = 70, reducedMotion = false } = options
   let observer: IntersectionObserver | null = null
+  let fallbackTimer = 0
 
   onMounted(() => {
     const host = root.value
@@ -32,20 +33,36 @@ export function useReveal(
       if (index > 0) node.style.setProperty('--reveal-delay', `${index * staggerStep}ms`)
     })
 
+    const reveal = (target: HTMLElement): void => {
+      target.classList.add('is-visible')
+      observer?.unobserve(target)
+    }
+
     observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
-          if (!entry.isIntersecting) return
-          const target = entry.target as HTMLElement
-          target.classList.add('is-visible')
-          observer?.unobserve(target)
+          if (entry.isIntersecting) reveal(entry.target as HTMLElement)
         })
       },
-      { threshold },
+      { threshold, rootMargin: '0px 0px 40px 0px' },
     )
 
     nodes.forEach((node) => observer?.observe(node))
+
+    // 兜底：锚点跳转或快速滚动时，进入过视口的元素也必须显示；全部显示后停止轮询
+    fallbackTimer = window.setInterval(() => {
+      let remaining = 0
+      nodes.forEach((node) => {
+        if (node.classList.contains('is-visible')) return
+        if (node.getBoundingClientRect().top < window.innerHeight + 40) reveal(node)
+        else remaining += 1
+      })
+      if (remaining === 0) window.clearInterval(fallbackTimer)
+    }, 250)
   })
 
-  onBeforeUnmount(() => observer?.disconnect())
+  onBeforeUnmount(() => {
+    observer?.disconnect()
+    window.clearInterval(fallbackTimer)
+  })
 }
