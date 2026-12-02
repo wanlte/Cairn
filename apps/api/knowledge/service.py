@@ -23,10 +23,11 @@ from apps.api.gateway.schemas import GatewayOptions, GatewayRequest
 from apps.api.knowledge import insights as knowledge_insights
 from apps.api.knowledge.indexer import embed_texts
 from apps.api.knowledge.parsers import chunk_text, parse_to_text
-from apps.api.knowledge.scanner import discover, validate_root
+from apps.api.knowledge.scanner import discover, list_directories as browse_directories, validate_root
 from apps.api.knowledge.schemas import (
     KnowledgeAskRequest,
     KnowledgeAskResponse,
+    KnowledgeDirectoryListing,
     KnowledgeFileResponse,
     KnowledgeInsightsResponse,
     KnowledgeScanCreate,
@@ -98,6 +99,9 @@ class KnowledgeService:
             )
             for row in rows
         ]
+
+    async def browse_directories(self, root: str | None) -> KnowledgeDirectoryListing:
+        return KnowledgeDirectoryListing(**browse_directories(root))
 
     async def save_source(
         self, session: AsyncSession, user_id: int, payload: KnowledgeSourceCreate

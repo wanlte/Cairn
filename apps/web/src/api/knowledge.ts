@@ -9,6 +9,18 @@ export interface KnowledgeSource {
   chunk_count: number
 }
 
+export interface KnowledgeDirectoryEntry {
+  name: string
+  path: string
+}
+
+export interface KnowledgeDirectoryListing {
+  current: string
+  parent: string | null
+  entries: KnowledgeDirectoryEntry[]
+  truncated: boolean
+}
+
 export interface KnowledgeScan {
   id: number
   status: string
@@ -77,6 +89,11 @@ export interface KnowledgeInsights {
 
 export const knowledgeApi = {
   sources: () => api.get<KnowledgeSource[]>('/knowledge/sources'),
+
+  browseDirectories: (path?: string) => {
+    const query = path ? `?path=${encodeURIComponent(path)}` : ''
+    return api.get<KnowledgeDirectoryListing>(`/knowledge/directories${query}`)
+  },
 
   saveSource: (rootPath: string, isEnabled: boolean) =>
     api.post<{ id: number; root_path: string; is_enabled: boolean }>('/knowledge/sources', {

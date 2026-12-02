@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { FolderPlus, Play, FolderOpen } from 'lucide-vue-next'
 import type { KnowledgeSource } from '../../api/knowledge'
+import KnowledgeDirectoryPicker from './KnowledgeDirectoryPicker.vue'
 
 defineProps<{ sources: KnowledgeSource[]; busy: boolean }>()
 const emit = defineEmits<{
@@ -11,8 +12,16 @@ const emit = defineEmits<{
 }>()
 
 const showAdd = ref(false)
+const pickerOpen = ref(false)
 const rootPath = ref('')
 const isEnabled = ref(true)
+
+function onDirectorySelected(path: string): void {
+  rootPath.value = path
+  isEnabled.value = true
+  showAdd.value = true
+  pickerOpen.value = false
+}
 
 function submit(): void {
   if (!rootPath.value.trim()) return
@@ -30,7 +39,7 @@ function submit(): void {
         <h2 class="text-[16px] font-semibold text-ink">本地来源</h2>
         <p class="mt-1 text-[12px] text-muted">选择服务端可读取的文件夹</p>
       </div>
-      <button type="button" class="btn ghost small" @click="showAdd = !showAdd">
+      <button type="button" class="btn ghost small" @click="pickerOpen = true">
         <FolderPlus :size="14" class="mr-1 inline" />添加
       </button>
     </div>
@@ -55,6 +64,9 @@ function submit(): void {
     <div v-if="!sources.length && !showAdd" class="mt-4 rounded-[14px] border border-dashed border-[#e4e8f0] py-8 text-center">
       <p class="text-[13px] text-muted">还没有配置本地来源</p>
       <p class="mt-1 text-[12px] text-muted">添加一个文件夹，开始建立你的知识库</p>
+      <button type="button" class="mt-2 text-[12px] font-medium text-brand hover:underline" @click="showAdd = true">
+        手动输入路径
+      </button>
     </div>
 
     <ul v-else class="mt-4 space-y-2">
@@ -88,5 +100,7 @@ function submit(): void {
         </div>
       </li>
     </ul>
+
+    <KnowledgeDirectoryPicker :open="pickerOpen" @close="pickerOpen = false" @select="onDirectorySelected" />
   </section>
 </template>

@@ -21,6 +21,18 @@ class KnowledgeSourceResponse(BaseModel):
     chunk_count: int = 0
 
 
+class KnowledgeDirectoryEntry(BaseModel):
+    name: str
+    path: str
+
+
+class KnowledgeDirectoryListing(BaseModel):
+    current: str
+    parent: str | None = None
+    entries: list[KnowledgeDirectoryEntry]
+    truncated: bool = False
+
+
 class KnowledgeScanCreate(BaseModel):
     source_id: int
     mode: str = Field(default="incremental", pattern="^(incremental|full)$")

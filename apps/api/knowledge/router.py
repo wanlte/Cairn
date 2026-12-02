@@ -9,6 +9,7 @@ from apps.api.db.models.user import User
 from apps.api.knowledge.schemas import (
     KnowledgeAskRequest,
     KnowledgeAskResponse,
+    KnowledgeDirectoryListing,
     KnowledgeFileResponse,
     KnowledgeInsightsResponse,
     KnowledgeScanCreate,
@@ -29,6 +30,15 @@ async def sources(
     current_user: User = Depends(get_current_user),
 ) -> list[KnowledgeSourceResponse]:
     return await knowledge_service.sources(session, current_user.id)
+
+
+@router.get("/directories", response_model=KnowledgeDirectoryListing)
+async def directories(
+    path: str | None = Query(default=None),
+    session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+) -> KnowledgeDirectoryListing:
+    return await knowledge_service.browse_directories(path)
 
 
 @router.post("/sources")
