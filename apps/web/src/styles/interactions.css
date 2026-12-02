@@ -77,59 +77,6 @@
 .vt-title { view-transition-name: page-title; }
 .vt-knowledge-card { view-transition-name: knowledge-card; }
 
-.custom-cursor {
-  position: fixed;
-  left: 0;
-  top: 0;
-  z-index: 9999;
-  pointer-events: none;
-  will-change: transform, opacity;
-  transition: opacity .2s ease;
-}
-
-.custom-cursor-dot,
-.custom-cursor-ring {
-  position: absolute;
-  left: 0;
-  top: 0;
-  border-radius: 9999px;
-  transform: translate(-50%, -50%);
-}
-
-.custom-cursor-dot {
-  width: 6px;
-  height: 6px;
-  background: #172033;
-}
-
-.custom-cursor-ring {
-  width: 34px;
-  height: 34px;
-  border: 1px solid rgba(23, 32, 51, .35);
-  transition: transform .18s ease, background .18s ease, border-color .18s ease;
-}
-
-.custom-cursor-ring.is-interactive {
-  transform: translate(-50%, -50%) scale(1.45);
-  border-color: rgba(20, 184, 166, .6);
-  background: rgba(20, 184, 166, .08);
-}
-
-html.custom-cursor,
-html.custom-cursor body,
-html.custom-cursor button,
-html.custom-cursor a,
-html.custom-cursor [role='button'],
-html.custom-cursor .hover-reveal {
-  cursor: none !important;
-}
-
-html.custom-cursor input,
-html.custom-cursor textarea,
-html.custom-cursor select {
-  cursor: text !important;
-}
-
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation-duration: .26s;
