@@ -1,11 +1,16 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { BarChart3 } from 'lucide-vue-next'
 import type { TrendPoint } from '../../utils/review'
 
 const props = defineProps<{ trend: TrendPoint[] }>()
 
+const chartRef = ref<HTMLElement | null>(null)
+const width = ref(640)
+const height = 190
+const pad = { top: 20, right: 28, bottom: 30, left: 36 }
 const activeIndex = ref(Math.max(0, props.trend.length - 1))
+let resizeObserver: ResizeObserver | null = null
 
 const max = computed(() => Math.max(1, ...props.trend.map((item) => item.value)))
 const activePoint = computed(
@@ -21,9 +26,46 @@ const summary = computed(() => {
   return { type: 'flat', text: '与上次持平' }
 })
 
-function heightOf(value: number): number {
-  return Math.max(10, Math.round((value / max.value) * 100))
-}
+const points = computed(() => {
+  const count = props.trend.length
+  const usableW = width.value - pad.left - pad.right
+  const usableH = height - pad.top - pad.bottom
+  return props.trend.map((item, index) => ({
+    x: count === 1 ? pad.left + usableW / 2 : pad.left + (index / (count - 1)) * usableW,
+    y: pad.top + (1 - item.value / max.value) * usableH,
+    ...item,
+  }))
+})
+
+const linePath = computed(() => {
+  const pts = points.value
+  if (!pts.length) return ''
+  let d = `M ${pts[0].x} ${pts[0].y}`
+  for (let i = 0; i < pts.length - 1; i += 1) {
+    const p0 = pts[i - 1] ?? pts[i]
+    const p1 = pts[i]
+    const p2 = pts[i + 1]
+    const p3 = pts[i + 2] ?? pts[i + 1]
+    const cp1x = p1.x + (p2.x - p0.x) / 6
+    const cp1y = p1.y + (p2.y - p0.y) / 6
+    const cp2x = p2.x - (p3.x - p1.x) / 6
+    const cp2y = p2.y - (p3.y - p1.y) / 6
+    d += ` C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p2.x} ${p2.y}`
+  }
+  return d
+})
+
+const areaPath = computed(() => {
+  const pts = points.value
+  if (pts.length < 2) return ''
+  const baseY = height - pad.bottom
+  return `${linePath.value} L ${pts[pts.length - 1].x} ${baseY} L ${pts[0].x} ${baseY} Z`
+})
+
+const gridLines = computed(() => {
+  const usableH = height - pad.top - pad.bottom
+  return [pad.top, pad.top + usableH / 2, height - pad.bottom]
+})
 
 function deltaOf(index: number): string {
   if (index <= 0) return '首次记录'
@@ -32,6 +74,21 @@ function deltaOf(index: number): string {
   if (delta < 0) return `较上次 -${Math.abs(delta)} 段`
   return '与上次持平'
 }
+
+onMounted(() => {
+  if (chartRef.value) {
+    width.value = Math.max(320, chartRef.value.clientWidth)
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver((entries) => {
+        const entry = entries[0]
+        if (entry) width.value = Math.max(320, entry.contentRect.width)
+      })
+      resizeObserver.observe(chartRef.value)
+    }
+  }
+})
+
+onBeforeUnmount(() => resizeObserver?.disconnect())
 </script>
 
 <template>
@@ -47,43 +104,69 @@ function deltaOf(index: number): string {
       </div>
     </div>
 
-    <div v-if="trend.length === 1" class="review-trend-single">
-      <span class="review-trend-single-date">{{ trend[0].label }}</span>
-      <span class="review-trend-single-value">{{ trend[0].value }} 段对话</span>
-      <span class="review-trend-single-note">再完成一次复盘，这里会出现变化曲线。</span>
+    <div ref="chartRef" class="review-trend-chart">
+      <svg
+        :viewBox="`0 0 ${width} ${height}`"
+        :width="width"
+        :height="height"
+        class="block w-full"
+        role="img"
+        aria-label="回看的对话数折线图"
+      >
+        <defs>
+          <linearGradient id="review-trend-area" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#315b52" stop-opacity="0.22" />
+            <stop offset="100%" stop-color="#315b52" stop-opacity="0" />
+          </linearGradient>
+        </defs>
+
+        <line
+          v-for="(gy, index) in gridLines"
+          :key="index"
+          :x1="pad.left"
+          :y1="gy"
+          :x2="width - pad.right"
+          :y2="gy"
+          class="review-trend-grid"
+        />
+        <text :x="pad.left - 10" :y="pad.top + 4" text-anchor="end" class="review-trend-axis-label">{{ max }}</text>
+        <text :x="pad.left - 10" :y="height - pad.bottom + 4" text-anchor="end" class="review-trend-axis-label">0</text>
+
+        <path v-if="areaPath" :d="areaPath" fill="url(#review-trend-area)" />
+        <path v-if="points.length > 1" :d="linePath" class="review-trend-line" />
+
+        <g
+          v-for="(point, index) in points"
+          :key="index"
+          class="review-trend-point"
+          tabindex="0"
+          role="button"
+          :aria-label="`${point.label}，回看 ${point.value} 段对话`"
+          @mouseenter="activeIndex = index"
+          @focus="activeIndex = index"
+        >
+          <circle :cx="point.x" :cy="point.y" r="13" fill="transparent" />
+          <circle
+            :cx="point.x"
+            :cy="point.y"
+            :r="index === activeIndex ? 5.5 : 4"
+            :fill="index === activeIndex ? '#315b52' : '#ffffff'"
+            stroke="#315b52"
+            stroke-width="2"
+          />
+          <text v-if="index === activeIndex" :x="point.x" :y="point.y - 14" text-anchor="middle" class="review-trend-value-label">{{ point.value }}</text>
+        </g>
+
+        <text :x="pad.left" :y="height - 8" class="review-trend-axis-label">{{ trend[0].label }}</text>
+        <text :x="width - pad.right" :y="height - 8" text-anchor="end" class="review-trend-axis-label">{{ trend[trend.length - 1].label }}</text>
+      </svg>
     </div>
 
-    <template v-else>
-      <div class="review-trend-plot">
-        <div class="review-trend-bars">
-          <button
-            v-for="(point, index) in trend"
-            :key="index"
-            type="button"
-            class="review-trend-bar"
-            :class="{ 'is-active': index === activeIndex }"
-            :aria-label="`${point.label}，回看 ${point.value} 段对话`"
-            @mouseenter="activeIndex = index"
-            @focus="activeIndex = index"
-          >
-            <span
-              class="review-trend-bar-fill"
-              :style="{ height: `${heightOf(point.value)}%`, '--i': index }"
-            ></span>
-          </button>
-        </div>
-        <div class="review-trend-axis">
-          <span>{{ trend[0].label }}</span>
-          <span>{{ trend[trend.length - 1].label }}</span>
-        </div>
-      </div>
-
-      <div class="review-trend-detail" aria-live="polite">
-        <span class="review-trend-detail-date">{{ activePoint.label }}</span>
-        <span class="review-trend-detail-count">{{ activePoint.value }} 段对话</span>
-        <span class="review-trend-detail-delta">{{ deltaOf(activeIndex) }}</span>
-      </div>
-    </template>
+    <div class="review-trend-detail" aria-live="polite">
+      <span class="review-trend-detail-date">{{ activePoint.label }}</span>
+      <span class="review-trend-detail-count">{{ activePoint.value }} 段对话</span>
+      <span class="review-trend-detail-delta">{{ deltaOf(activeIndex) }}</span>
+    </div>
   </section>
 </template>
 
@@ -92,7 +175,6 @@ function deltaOf(index: number): string {
   --trend-ink: #191713;
   --trend-muted: #6f6a61;
   --trend-accent: #315b52;
-  --trend-bar: #d8e1dc;
   --trend-line: #e6e1d6;
 }
 
@@ -136,63 +218,49 @@ function deltaOf(index: number): string {
   color: var(--trend-muted);
 }
 
-.review-trend-plot {
-  margin-top: 18px;
+.review-trend-chart {
+  margin-top: 14px;
+  overflow: hidden;
 }
 
-.review-trend-bars {
-  display: flex;
-  align-items: flex-end;
-  gap: 10px;
-  height: 132px;
-  padding: 10px 6px 0;
-  border-bottom: 1px solid var(--trend-line);
+.review-trend-grid {
+  stroke: var(--trend-line);
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
 }
 
-.review-trend-bar {
-  flex: 1;
-  height: 100%;
-  display: flex;
-  align-items: flex-end;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-}
-
-.review-trend-bar-fill {
-  width: 100%;
-  min-height: 10px;
-  border-radius: 1px 1px 0 0;
-  background: var(--trend-bar);
-  transform-origin: bottom;
-  animation: trend-grow 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
-  animation-delay: calc(var(--i, 0) * 55ms);
-  transition: background 0.2s ease;
-}
-
-.review-trend-bar.is-active .review-trend-bar-fill {
-  background: var(--trend-accent);
-}
-
-.review-trend-bar:hover .review-trend-bar-fill,
-.review-trend-bar:focus-visible .review-trend-bar-fill {
-  background: var(--trend-accent);
-}
-
-.review-trend-axis {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 8px;
+.review-trend-axis-label {
+  fill: #9a9387;
   font-size: 11px;
-  color: var(--trend-muted);
+}
+
+.review-trend-line {
+  fill: none;
+  stroke: var(--trend-accent);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.review-trend-point {
+  cursor: pointer;
+  outline: none;
+}
+.review-trend-point:focus-visible circle:nth-child(2) {
+  stroke-width: 3;
+}
+
+.review-trend-value-label {
+  fill: var(--trend-ink);
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .review-trend-detail {
   display: flex;
   align-items: baseline;
   gap: 10px;
-  margin-top: 14px;
+  margin-top: 10px;
   padding-top: 12px;
   border-top: 1px solid var(--trend-line);
 }
@@ -214,45 +282,8 @@ function deltaOf(index: number): string {
   color: var(--trend-muted);
 }
 
-.review-trend-single {
-  margin-top: 18px;
-  padding: 20px;
-  border: 1px solid var(--trend-line);
-  border-radius: 2px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.review-trend-single-date {
-  font-size: 12px;
-  color: var(--trend-muted);
-}
-
-.review-trend-single-value {
-  font-family: 'Songti SC', 'STSong', 'SimSun', Georgia, serif;
-  font-size: 32px;
-  font-weight: 600;
-  color: var(--trend-ink);
-}
-
-.review-trend-single-note {
-  font-size: 12px;
-  color: var(--trend-muted);
-}
-
-@keyframes trend-grow {
-  from {
-    transform: scaleY(0);
-  }
-  to {
-    transform: scaleY(1);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .review-trend-bar-fill {
-    animation: none;
+  .review-trend-point circle {
     transition: none;
   }
 }
