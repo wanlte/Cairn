@@ -10,6 +10,7 @@ import IntroHero from '../components/intro/IntroHero.vue'
 import IntroCapabilityCarousel from '../components/intro/IntroCapabilityCarousel.vue'
 import IntroMetrics from '../components/intro/IntroMetrics.vue'
 import IntroJourneyTimeline from '../components/intro/IntroJourneyTimeline.vue'
+import IntroGlassCube from '../components/intro/IntroGlassCube.vue'
 
 const root = ref<HTMLElement | null>(null)
 const { reducedMotion } = usePointerCapabilities()
@@ -62,7 +63,12 @@ function onCta(): void {
       <section id="journey" class="mx-auto max-w-[1180px] px-5 py-16">
         <p class="eyebrow">HOW IT WORKS</p>
         <h2 class="text-[30px] font-semibold">六步，把对话与文件变成故事</h2>
-        <IntroJourneyTimeline :journey="introJourney" />
+        <div class="mt-8 grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] lg:gap-14">
+          <IntroJourneyTimeline :journey="introJourney" />
+          <div class="lg:sticky lg:top-24">
+            <IntroGlassCube />
+          </div>
+        </div>
       </section>
 
       <section class="mx-auto max-w-[1180px] px-5 pb-20">
