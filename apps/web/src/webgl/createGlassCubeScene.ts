@@ -22,6 +22,11 @@ export interface GlassCubeScene {
   dispose: () => void
 }
 
+export interface GlassCubeSceneOptions {
+  onReady?: () => void
+  onStepChange?: (index: number) => void
+}
+
 const STEP_ROTATIONS: [number, number, number][] = [
   [-0.5, 0.78, 0.24],
   [-0.3, 1.75, 0.05],
@@ -30,6 +35,9 @@ const STEP_ROTATIONS: [number, number, number][] = [
   [-0.55, 4.6, -0.1],
   [-0.28, 5.55, 0.2],
 ]
+const STEP_QUATERNIONS = STEP_ROTATIONS.map(
+  (rotation) => new THREE.Quaternion().setFromEuler(new THREE.Euler(...rotation)),
+)
 
 function drawHeadline(
   canvas: HTMLCanvasElement,
@@ -77,7 +85,7 @@ function drawHeadline(
 
 export function createGlassCubeScene(
   canvas: HTMLCanvasElement,
-  options: { onReady?: () => void } = {},
+  options: GlassCubeSceneOptions = {},
 ): GlassCubeScene {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false })
   renderer.setClearColor(0x4f46e5, 1)
@@ -157,12 +165,32 @@ export function createGlassCubeScene(
   let lastPointer = { x: 0, y: 0 }
   let spinRemaining = 0
   let focusTarget: THREE.Quaternion | null = null
+  let activeStepIndex = 0
 
-  spinner.quaternion.setFromEuler(new THREE.Euler(...STEP_ROTATIONS[0]))
+  spinner.quaternion.copy(STEP_QUATERNIONS[0])
 
   function renderHeadline(): void {
     drawHeadline(headlineCanvas, width, height, dpr, headlineLines)
     headlineTexture.needsUpdate = true
+  }
+
+  function normalizeStep(index: number): number {
+    return ((index % STEP_QUATERNIONS.length) + STEP_QUATERNIONS.length) % STEP_QUATERNIONS.length
+  }
+
+  function syncStepFromRotation(): void {
+    let nearest = 0
+    let nearestAngle = Number.POSITIVE_INFINITY
+    STEP_QUATERNIONS.forEach((quaternion, index) => {
+      const angle = spinner.quaternion.angleTo(quaternion)
+      if (angle < nearestAngle) {
+        nearest = index
+        nearestAngle = angle
+      }
+    })
+    if (nearest === activeStepIndex) return
+    activeStepIndex = nearest
+    options.onStepChange?.(nearest)
   }
 
   function applyCube(geometry: THREE.BufferGeometry): void {
@@ -289,6 +317,10 @@ export function createGlassCubeScene(
           idleBlend = 0
         }
       } else {
+        const hasMomentum =
+          Math.abs(velocityX) > 0.001 ||
+          Math.abs(velocityY) > 0.001 ||
+          Math.abs(spinRemaining) > 0.0005
         const qy = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), velocityY * frames)
         const qx = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), velocityX * frames)
         spinner.quaternion.premultiply(qy).premultiply(qx)
@@ -313,6 +345,7 @@ export function createGlassCubeScene(
           )
           spinRemaining -= step
         }
+        if (hasMomentum) syncStepFromRotation()
       }
     }
 
@@ -344,6 +377,7 @@ export function createGlassCubeScene(
     spinner.quaternion.premultiply(
       new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), dy),
     )
+    syncStepFromRotation()
   }
 
   function onPointerUp(event: PointerEvent): void {
@@ -382,8 +416,9 @@ export function createGlassCubeScene(
       renderHeadline()
     },
     focusStep(index: number) {
-      const rotation = STEP_ROTATIONS[((index % STEP_ROTATIONS.length) + STEP_ROTATIONS.length) % STEP_ROTATIONS.length]
-      focusTarget = new THREE.Quaternion().setFromEuler(new THREE.Euler(...rotation))
+      const next = normalizeStep(index)
+      activeStepIndex = next
+      focusTarget = STEP_QUATERNIONS[next].clone()
       idleBlend = 0
       spinRemaining = 0
       velocityX = 0

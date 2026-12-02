@@ -8,6 +8,7 @@ const props = defineProps<{
   activeIndex: number
   activeStep: IntroJourneyStep | null
 }>()
+const emit = defineEmits<{ stepChange: [index: number] }>()
 
 const stage = ref<HTMLElement | null>(null)
 const canvas = ref<HTMLCanvasElement | null>(null)
@@ -15,6 +16,7 @@ const { reducedMotion } = usePointerCapabilities()
 
 let scene: GlassCubeScene | null = null
 let scrollFrame = 0
+let suppressFocus = false
 const failed = ref(false)
 
 function updateReveal(): void {
@@ -38,6 +40,10 @@ function syncStep(): void {
   const step = props.activeStep
   if (!scene || !step) return
   scene.setHeadline([step.title, ''])
+  if (suppressFocus) {
+    suppressFocus = false
+    return
+  }
   scene.focusStep(props.activeIndex)
 }
 
@@ -50,6 +56,11 @@ onMounted(() => {
     onReady: () => {
       failed.value = false
       syncStep()
+    },
+    onStepChange: (index) => {
+      if (index === props.activeIndex) return
+      suppressFocus = true
+      emit('stepChange', index)
     },
   })
   window.addEventListener('scroll', onScroll, { passive: true })

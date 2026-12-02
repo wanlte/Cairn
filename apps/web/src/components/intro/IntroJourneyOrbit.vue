@@ -78,8 +78,13 @@ onBeforeUnmount(() => {
     @focusin="paused = true"
     @focusout="paused = false"
   >
-    <div class="orbit-stage">
-      <IntroGlassCube :active-index="activeIndex" :active-step="activeStep" />
+    <div
+      class="orbit-stage"
+      @pointerdown="paused = true"
+      @pointerup="paused = false"
+      @pointercancel="paused = false"
+    >
+      <IntroGlassCube :active-index="activeIndex" :active-step="activeStep" @step-change="setActive" />
     </div>
 
     <div class="orbit-cards">
