@@ -6,6 +6,7 @@ import { faGithub } from '@fortawesome/free-brands-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
 import './styles/main.css'
 import './styles/interactions.css'
+import './styles/intro.css'
 
 library.add(faGithub)
 

@@ -5,16 +5,16 @@ import { useRipple } from '../../composables/useRipple'
 
 const { finePointer, reducedMotion } = usePointerCapabilities()
 const { create } = useRipple()
-const dot = ref<HTMLElement | null>(null)
-const ring = ref<HTMLElement | null>(null)
+const container = ref<HTMLElement | null>(null)
 const interactive = ref(false)
 const visible = ref(false)
 const point = { x: 0, y: 0 }
 let frame = 0
 
 function move(): void {
-  if (dot.value) dot.value.style.transform = `translate3d(${point.x}px, ${point.y}px, 0)`
-  if (ring.value) ring.value.style.transform = `translate3d(${point.x}px, ${point.y}px, 0)`
+  if (container.value) {
+    container.value.style.transform = `translate3d(${point.x}px, ${point.y}px, 0)`
+  }
   frame = 0
 }
 
@@ -36,7 +36,9 @@ function onPointerDown(event: PointerEvent): void {
   if (!finePointer.value || reducedMotion.value) return
   const target = event.target as HTMLElement | null
   if (target?.closest('input, textarea, select, [contenteditable="true"]')) return
-  const host = target?.closest('button, a, [role="button"], .btn, .hover-reveal, [data-ripple]') as HTMLElement | null
+  const host = target?.closest(
+    'button, a, [role="button"], .btn, .hover-reveal, [data-ripple]',
+  ) as HTMLElement | null
   if (!host || host.hasAttribute('disabled') || host.dataset.noRipple === 'true') return
   create(event as unknown as MouseEvent, host)
 }
@@ -66,18 +68,14 @@ onBeforeUnmount(() => {
 
 <template>
   <Teleport to="body">
-    <template v-if="finePointer && !reducedMotion">
-      <div
-        ref="ring"
-        class="custom-cursor-ring"
-        :class="{ 'is-interactive': interactive }"
-        :style="{ opacity: visible ? 1 : 0 }"
-      />
-      <div
-        ref="dot"
-        class="custom-cursor-dot"
-        :style="{ opacity: visible ? 1 : 0 }"
-      />
-    </template>
+    <div
+      v-if="finePointer && !reducedMotion"
+      ref="container"
+      class="custom-cursor"
+      :style="{ opacity: visible ? 1 : 0 }"
+    >
+      <div class="custom-cursor-ring" :class="{ 'is-interactive': interactive }" />
+      <div class="custom-cursor-dot" />
+    </div>
   </Teleport>
 </template>

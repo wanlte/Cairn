@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowLeft, ArrowRight, BarChart3, BookOpen, Download, FileText, LoaderCircle, Trash2 } from 'lucide-vue-next'
+import { ArrowLeft, ArrowRight, BookOpen, Download, FileText, LoaderCircle, Trash2 } from 'lucide-vue-next'
 import { reviewApi } from '../api/client'
 import { useViewTransition } from '../composables/useViewTransition'
 import { renderInteractiveReportHtml } from '../reports/interactiveReportHtml'
@@ -9,6 +9,7 @@ import { toStoryPayload } from '../reports/storyModel'
 import { workspace } from '../stores/workspace'
 import DeleteConfirmDialog from '../components/DeleteConfirmDialog.vue'
 import InteractiveReportView from '../components/InteractiveReportView.vue'
+import ReviewTrendCard from '../components/review/ReviewTrendCard.vue'
 import type { ReviewItem, ReviewReport } from '../types'
 import { friendlyDate, friendlyError, friendlyReportStatus } from '../utils/friendly'
 import { comparisonText, sectionItems, trendSeries } from '../utils/review'
@@ -44,17 +45,6 @@ const storyPayload = computed(() =>
   toStoryPayload(reports.value, current.value?.id ?? reportId.value, 'app'),
 )
 const trend = computed(() => trendSeries(reports.value))
-const trendChart = computed(() => {
-  const points = trend.value
-  const max = Math.max(1, ...points.map((item) => item.value))
-  const step = points.length > 1 ? 260 / (points.length - 1) : 0
-  const dots = points.map((item, index) => ({
-    ...item,
-    x: 20 + index * step,
-    y: 70 - (item.value / max) * 52,
-  }))
-  return { max, dots, line: dots.map((dot) => `${dot.x},${dot.y}`).join(' ') }
-})
 
 async function load(): Promise<void> {
   loading.value = true
@@ -250,22 +240,7 @@ function exportReport(): void {
             </div>
           </div>
 
-          <section v-if="trend.length > 1" class="rounded-[20px] border border-white/80 bg-white/85 p-6 shadow-soft">
-            <div class="mb-3 flex items-center gap-2">
-              <BarChart3 :size="16" class="text-brand" />
-              <h2 class="text-[16px] font-semibold text-ink">回看的对话数变化</h2>
-            </div>
-            <svg viewBox="0 0 300 80" class="h-24 w-full" preserveAspectRatio="none">
-              <line x1="20" y1="70" x2="280" y2="70" stroke="#e4e8f0" stroke-width="1" />
-              <polyline :points="trendChart.line" fill="none" stroke="#4f46e5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
-              <circle v-for="(dot, index) in trendChart.dots" :key="index" :cx="dot.x" :cy="dot.y" r="3.5" fill="#14b8a6" />
-            </svg>
-            <div class="mt-2 flex justify-between text-[11px] text-[#9aa2b4]">
-              <span>{{ trend[0].label }}</span>
-              <span>最多 {{ trendChart.max }} 段</span>
-              <span>{{ trend[trend.length - 1].label }}</span>
-            </div>
-          </section>
+          <ReviewTrendCard v-if="trend.length" :trend="trend" />
         </div>
       </template>
 

@@ -77,41 +77,42 @@
 .vt-title { view-transition-name: page-title; }
 .vt-knowledge-card { view-transition-name: knowledge-card; }
 
-.custom-cursor-dot,
-.custom-cursor-ring {
+.custom-cursor {
   position: fixed;
   left: 0;
   top: 0;
   z-index: 9999;
-  border-radius: 9999px;
   pointer-events: none;
   will-change: transform, opacity;
+  transition: opacity .2s ease;
+}
+
+.custom-cursor-dot,
+.custom-cursor-ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 9999px;
+  transform: translate(-50%, -50%);
 }
 
 .custom-cursor-dot {
   width: 6px;
   height: 6px;
-  margin: -3px 0 0 -3px;
-  background: #4f46e5;
-  box-shadow: 0 0 0 3px rgba(79, 70, 229, .12);
+  background: #172033;
 }
 
 .custom-cursor-ring {
   width: 34px;
   height: 34px;
-  margin: -17px 0 0 -17px;
-  border: 1px solid rgba(79, 70, 229, .45);
-  background: rgba(79, 70, 229, .05);
-  backdrop-filter: blur(2px);
-  transition: width .18s ease, height .18s ease, margin .18s ease, background .18s ease, border-color .18s ease;
+  border: 1px solid rgba(23, 32, 51, .35);
+  transition: transform .18s ease, background .18s ease, border-color .18s ease;
 }
 
 .custom-cursor-ring.is-interactive {
-  width: 50px;
-  height: 50px;
-  margin: -25px 0 0 -25px;
-  border-color: rgba(20, 184, 166, .65);
-  background: rgba(20, 184, 166, .1);
+  transform: translate(-50%, -50%) scale(1.45);
+  border-color: rgba(20, 184, 166, .6);
+  background: rgba(20, 184, 166, .08);
 }
 
 html.custom-cursor,
