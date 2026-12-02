@@ -15,6 +15,7 @@ from apps.api.gateway.router import router as gateway_router
 from apps.api.health import router as health_router
 from apps.api.ingestion.router import router as ingestion_router
 from apps.api.insights.router import router as insights_router
+from apps.api.knowledge.router import router as knowledge_router
 from apps.api.logging import setup_logging
 from apps.api.metrics.router import router as metrics_router
 from apps.api.middleware import RequestIdMiddleware
@@ -60,6 +61,7 @@ def create_app() -> FastAPI:
     app.include_router(timeline_router)
     app.include_router(analysis_router)
     app.include_router(insights_router)
+    app.include_router(knowledge_router)
     app.include_router(planning_router)
     app.include_router(extensions_router)
     app.include_router(exports_router)

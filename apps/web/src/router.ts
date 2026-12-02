@@ -28,6 +28,12 @@ export const router = createRouter({
     },
     { path: '/reports', name: 'reports', component: ReviewReportView, meta: { requiresAuth: true } },
     { path: '/data', name: 'data', component: DataView, meta: { requiresAuth: true } },
+    {
+      path: '/knowledge',
+      name: 'knowledge',
+      component: () => import('./views/KnowledgeView.vue'),
+      meta: { requiresAuth: true },
+    },
     { path: '/lab', name: 'lab', component: LabView, meta: { requiresAuth: true } },
     { path: '/data/sources', name: 'data-sources', component: () => import('./views/DataSourcesView.vue'), meta: { requiresAuth: true } },
     { path: '/data/vault', name: 'vault-export', component: () => import('./views/VaultExportView.vue'), meta: { requiresAuth: true } },

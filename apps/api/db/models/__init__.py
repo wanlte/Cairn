@@ -5,6 +5,12 @@ from apps.api.db.models.export_job import VaultExportJob
 from apps.api.db.models.extension import DailyQuestion, Simulation
 from apps.api.db.models.extraction import ExtractionRun, Fragment
 from apps.api.db.models.ingestion import RawConversation, TurnPair
+from apps.api.db.models.knowledge import (
+    KnowledgeChunk,
+    KnowledgeFile,
+    KnowledgeScanJob,
+    KnowledgeSource,
+)
 from apps.api.db.models.local_source import (
     LocalScanCandidate,
     LocalScanJob,
@@ -34,6 +40,10 @@ __all__ = [
     "DesirabilityFlag",
     "ExtractionRun",
     "Fragment",
+    "KnowledgeChunk",
+    "KnowledgeFile",
+    "KnowledgeScanJob",
+    "KnowledgeSource",
     "LlmCallLog",
     "LocalScanCandidate",
     "LocalScanJob",
