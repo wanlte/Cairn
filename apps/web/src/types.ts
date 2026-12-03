@@ -282,6 +282,34 @@ export interface UploadFileState {
   content?: string
 }
 
+export type KnowledgeGroundingMode = 'auto' | 'on' | 'off'
+
+export interface KnowledgeSourceItem {
+  chunk_id: number
+  file_id: number
+  source_id?: number | null
+  rel_path: string
+  file_type: string
+  snippet: string
+}
+
+export interface ChatKnowledgeGrounding {
+  collection_name: string | null
+  triggered_by: 'auto' | 'manual'
+  items: KnowledgeSourceItem[]
+  profile_used: boolean
+}
+
+export interface KnowledgeCollection {
+  id: number
+  name: string
+  description: string
+  is_default: boolean
+  source_ids: number[]
+  created_at?: string | null
+  updated_at?: string | null
+}
+
 export interface ConversationMessage {
   id: string
   role: '用户' | '助手' | AgentRoleLabel
@@ -301,6 +329,7 @@ export interface ConversationMessage {
   chatStep?: string
   elapsedMs?: number
   usage?: ChatUsageFrame
+  grounding?: ChatKnowledgeGrounding | null
 }
 
 export interface PairRelationship {
@@ -336,6 +365,8 @@ export interface ChatRequestPayload {
   model: ModelSelection
   session_id?: string | null
   files?: ChatFilePayload[]
+  grounding_mode?: KnowledgeGroundingMode
+  knowledge_collection_id?: number | null
 }
 
 export interface ChatRedirectFrame {
@@ -382,6 +413,11 @@ export interface ChatUsageFrame {
   latency_ms: number
 }
 
+export interface ChatSourcesFrame {
+  type: 'sources'
+  grounding: ChatKnowledgeGrounding
+}
+
 export type ChatStreamFrame =
   | ChatMetaFrame
   | ChatDeltaFrame
@@ -389,6 +425,7 @@ export type ChatStreamFrame =
   | ChatErrorFrame
   | ChatStageFrame
   | ChatUsageFrame
+  | ChatSourcesFrame
 
 export interface AgentBubble {
   id: string

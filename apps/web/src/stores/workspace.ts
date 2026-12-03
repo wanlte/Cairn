@@ -6,12 +6,15 @@ import {
   type WorkspaceHistory,
   type WorkspaceTaskResponse,
 } from '../api/client'
+import { knowledgeApi } from '../api/knowledge'
 import type {
   AgentBubble,
   AgentResult,
   ChatUsageFrame,
   ConversationMessage,
   DirectionKey,
+  KnowledgeCollection,
+  KnowledgeGroundingMode,
   ModelSelection,
   PromptPreset,
   QuickModelOption,
@@ -84,6 +87,9 @@ const state = reactive({
   chatStep: '准备中' as string,
   chatElapsedMs: 0,
   chatUsage: null as ChatUsageFrame | null,
+  knowledgeMode: 'auto' as KnowledgeGroundingMode,
+  knowledgeCollectionId: null as number | null,
+  knowledgeCollections: [] as KnowledgeCollection[],
 })
 
 const availablePrompts = computed(() => [...BUILTIN_PROMPTS, ...state.savedPrompts])
@@ -285,6 +291,29 @@ export const workspace = {
     }
   },
 
+  async loadKnowledgeCollections(): Promise<void> {
+    try {
+      state.knowledgeCollections = await knowledgeApi.collections()
+      if (
+        state.knowledgeCollectionId == null &&
+        state.knowledgeCollections.some((item) => item.is_default)
+      ) {
+        state.knowledgeCollectionId =
+          state.knowledgeCollections.find((item) => item.is_default)?.id ?? null
+      }
+    } catch (err) {
+      notify(friendlyError(err), 'error')
+    }
+  },
+
+  setKnowledgeMode(mode: KnowledgeGroundingMode): void {
+    state.knowledgeMode = mode
+  },
+
+  setKnowledgeCollection(id: number | null): void {
+    state.knowledgeCollectionId = id
+  },
+
   setModel(patch: Partial<ModelSelection>): void {
     Object.assign(state.model, patch)
   },
@@ -464,6 +493,8 @@ export const workspace = {
           message: text,
           model: { ...state.model },
           session_id: currentSessionId,
+          grounding_mode: state.knowledgeMode,
+          knowledge_collection_id: state.knowledgeCollectionId,
           files: hasFiles
             ? state.files.map((file) => ({
                 name: file.name,
@@ -491,6 +522,10 @@ export const workspace = {
             state.chatUsage = frame
             const message = findMessage(bubbleId)
             if (message) message.usage = frame
+          },
+          onSources: (frame) => {
+            const message = findMessage(bubbleId)
+            if (message) message.grounding = frame.grounding
           },
           onDelta: (delta) => {
             const message = findMessage(bubbleId)
@@ -719,6 +754,7 @@ export const workspace = {
             role: item.role === '用户' ? '用户' : '助手',
             text: item.text,
             kind: 'text',
+            grounding: item.grounding || null,
             createdAt: item.created_at || new Date().toISOString(),
           })
         }

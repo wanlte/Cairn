@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { AlertCircle, CheckCircle2, FileText, Info, LoaderCircle, MessagesSquare, Paperclip, Plus, Trash2 } from 'lucide-vue-next'
 import ChatComposer from '../components/ChatComposer.vue'
+import ChatSources from '../components/knowledge/ChatSources.vue'
 import HistorySidebar from '../components/HistorySidebar.vue'
 import ResultCard from '../components/ResultCard.vue'
 import RightInsightPanel from '../components/RightInsightPanel.vue'
@@ -16,6 +17,7 @@ const { navigate } = useViewTransition()
 
 onMounted(() => {
   workspace.loadQuickModels()
+  workspace.loadKnowledgeCollections()
   workspace.loadHistory()
 })
 
@@ -231,6 +233,10 @@ function downloadArtifact(message: ConversationMessage): void {
             >
               {{ statsText(message) }}
             </p>
+            <ChatSources
+              v-if="message.role === '助手' && !message.streaming && message.grounding?.items.length"
+              :grounding="message.grounding"
+            />
           </div>
           </div>
         </template>

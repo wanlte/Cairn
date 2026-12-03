@@ -6,6 +6,7 @@ from typing import Any
 from pydantic import BaseModel, Field, SecretStr
 
 from apps.api.agents.state import TaskIntent
+from apps.api.knowledge.schemas import KnowledgeGroundingInfo
 
 
 class WorkspaceFilePayload(BaseModel):
@@ -115,6 +116,7 @@ class WorkspaceMessageRecord(BaseModel):
     bubble_id: str | None = None
     agent_state: str | None = None
     result: dict[str, Any] | None = None
+    grounding: KnowledgeGroundingInfo | None = None
     created_at: datetime | None = None
 
 

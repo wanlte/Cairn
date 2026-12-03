@@ -1,3 +1,4 @@
+import type { KnowledgeCollection } from '../types'
 import { api } from './client'
 
 export interface KnowledgeSource {
@@ -43,6 +44,7 @@ export interface KnowledgeFile {
 export interface KnowledgeSearchItem {
   chunk_id: number
   file_id: number
+  source_id?: number | null
   rel_path: string
   file_type: string
   score: number
@@ -89,6 +91,18 @@ export interface KnowledgeInsights {
 
 export const knowledgeApi = {
   sources: () => api.get<KnowledgeSource[]>('/knowledge/sources'),
+
+  collections: () => api.get<KnowledgeCollection[]>('/knowledge/collections'),
+
+  createCollection: (payload: { name: string; description?: string; source_ids?: number[]; is_default?: boolean }) =>
+    api.post<KnowledgeCollection>('/knowledge/collections', payload),
+
+  updateCollection: (
+    id: number,
+    payload: Partial<{ name: string; description: string; source_ids: number[]; is_default: boolean }>,
+  ) => api.patch<KnowledgeCollection>(`/knowledge/collections/${id}`, payload),
+
+  deleteCollection: (id: number) => api.delete<{ deleted: boolean }>(`/knowledge/collections/${id}`),
 
   browseDirectories: (path?: string) => {
     const query = path ? `?path=${encodeURIComponent(path)}` : ''

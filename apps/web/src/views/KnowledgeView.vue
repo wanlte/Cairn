@@ -3,6 +3,7 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { BookOpen, LoaderCircle, RefreshCw, Search, Sparkles } from 'lucide-vue-next'
 import { knowledgeApi, type KnowledgeFile, type KnowledgeScan, type KnowledgeSource } from '../api/knowledge'
 import { friendlyError } from '../utils/friendly'
+import KnowledgeCollectionPanel from '../components/knowledge/KnowledgeCollectionPanel.vue'
 import KnowledgeSourcePanel from '../components/knowledge/KnowledgeSourcePanel.vue'
 import KnowledgeFileList from '../components/knowledge/KnowledgeFileList.vue'
 import KnowledgeSearchPanel from '../components/knowledge/KnowledgeSearchPanel.vue'
@@ -149,6 +150,7 @@ onBeforeUnmount(() => clearInterval(timer))
 
       <div class="grid gap-5 lg:grid-cols-[340px_1fr]">
         <aside class="space-y-5">
+          <KnowledgeCollectionPanel :sources="sources" />
           <KnowledgeSourcePanel :sources="sources" :busy="busy" @add="addSource" @scan="scan" @select="selectedSourceId = $event.id" />
           <KnowledgeFileList :files="files" :loading="loadingFiles" />
         </aside>

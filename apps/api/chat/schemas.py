@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from apps.api.knowledge.schemas import KnowledgeGroundingInfo
 from apps.api.workspace.schemas import WorkspaceFilePayload, WorkspaceModelSelection
 
 
@@ -12,6 +13,8 @@ class ChatRequest(BaseModel):
     model: WorkspaceModelSelection = Field(default_factory=WorkspaceModelSelection)
     session_id: str | None = Field(default=None, max_length=64)
     files: list[WorkspaceFilePayload] = Field(default_factory=list, max_length=10)
+    grounding_mode: Literal["auto", "on", "off"] = "auto"
+    knowledge_collection_id: int | None = None
 
 
 class ChatRedirect(BaseModel):
@@ -58,6 +61,11 @@ class ChatUsageFrame(BaseModel):
     latency_ms: int = 0
 
 
+class ChatSourcesFrame(BaseModel):
+    type: Literal["sources"] = "sources"
+    grounding: KnowledgeGroundingInfo
+
+
 ChatFrame = (
     ChatMetaFrame
     | ChatDeltaFrame
@@ -65,4 +73,5 @@ ChatFrame = (
     | ChatErrorFrame
     | ChatStageFrame
     | ChatUsageFrame
+    | ChatSourcesFrame
 )

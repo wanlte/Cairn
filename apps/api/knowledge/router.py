@@ -6,9 +6,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.auth.deps import get_current_user
 from apps.api.db.base import get_session
 from apps.api.db.models.user import User
+from apps.api.knowledge.collection_service import knowledge_collection_service
 from apps.api.knowledge.schemas import (
     KnowledgeAskRequest,
     KnowledgeAskResponse,
+    KnowledgeCollectionCreate,
+    KnowledgeCollectionResponse,
+    KnowledgeCollectionUpdate,
     KnowledgeDirectoryListing,
     KnowledgeFileResponse,
     KnowledgeInsightsResponse,
@@ -30,6 +34,45 @@ async def sources(
     current_user: User = Depends(get_current_user),
 ) -> list[KnowledgeSourceResponse]:
     return await knowledge_service.sources(session, current_user.id)
+
+
+@router.get("/collections", response_model=list[KnowledgeCollectionResponse])
+async def collections(
+    session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+) -> list[KnowledgeCollectionResponse]:
+    return await knowledge_collection_service.list_collections(session, current_user.id)
+
+
+@router.post("/collections", response_model=KnowledgeCollectionResponse)
+async def create_collection(
+    payload: KnowledgeCollectionCreate,
+    session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+) -> KnowledgeCollectionResponse:
+    return await knowledge_collection_service.create_collection(session, current_user.id, payload)
+
+
+@router.patch("/collections/{collection_id}", response_model=KnowledgeCollectionResponse)
+async def update_collection(
+    collection_id: int,
+    payload: KnowledgeCollectionUpdate,
+    session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+) -> KnowledgeCollectionResponse:
+    return await knowledge_collection_service.update_collection(
+        session, current_user.id, collection_id, payload
+    )
+
+
+@router.delete("/collections/{collection_id}")
+async def delete_collection(
+    collection_id: int,
+    session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+) -> dict:
+    await knowledge_collection_service.delete_collection(session, current_user.id, collection_id)
+    return {"deleted": True}
 
 
 @router.get("/directories", response_model=KnowledgeDirectoryListing)

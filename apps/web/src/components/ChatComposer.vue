@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { ArrowUp, Sparkles, X } from 'lucide-vue-next'
+import { computed, onMounted, ref } from 'vue'
+import { ArrowUp, BookOpen, Sparkles, X } from 'lucide-vue-next'
 import FileDropzone from './FileDropzone.vue'
 import DirectionPicker from './DirectionPicker.vue'
 import { workspace } from '../stores/workspace'
@@ -12,6 +12,16 @@ const input = computed({
 const focused = ref(false)
 const props = withDefaults(defineProps<{ compact?: boolean }>(), { compact: false })
 const filesReady = computed(() => workspace.state.files.every((file) => file.stage === '已完成'))
+const knowledgeMode = computed({
+  get: () => workspace.state.knowledgeMode,
+  set: (value) => workspace.setKnowledgeMode(value),
+})
+const knowledgeCollectionId = computed({
+  get: () => (workspace.state.knowledgeCollectionId == null ? '' : String(workspace.state.knowledgeCollectionId)),
+  set: (value) => workspace.setKnowledgeCollection(value ? Number(value) : null),
+})
+
+onMounted(() => void workspace.loadKnowledgeCollections())
 
 function send(): void {
   workspace.send()
@@ -31,7 +41,34 @@ function onKeydown(event: KeyboardEvent): void {
     :class="focused ? 'border-brand/50 shadow-glow' : 'border-white/80 shadow-soft'"
   >
     <div class="border-b border-[#eef0f6] px-5" :class="props.compact ? 'py-2' : 'pb-3 pt-4'">
-      <DirectionPicker />
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <DirectionPicker />
+        <div class="flex items-center gap-1.5 rounded-full border border-[#e8eaf2] bg-[#f8fafc] py-1 pl-2.5 pr-1">
+          <BookOpen :size="13" class="shrink-0 text-brand" />
+          <select
+            v-model="knowledgeMode"
+            class="cursor-pointer bg-transparent text-[11px] font-semibold text-[#5b6478] outline-none"
+            aria-label="知识库引用模式"
+          >
+            <option value="off">不引用</option>
+            <option value="auto">智能引用</option>
+            <option value="on">指定知识库</option>
+          </select>
+          <template v-if="knowledgeMode !== 'off'">
+            <span class="h-3 w-px bg-[#dfe3ed]" />
+            <select
+              v-model="knowledgeCollectionId"
+              class="max-w-[120px] cursor-pointer bg-transparent text-[11px] font-medium text-brand outline-none"
+              aria-label="选择命名知识库"
+            >
+              <option value="">默认知识库</option>
+              <option v-for="collection in workspace.state.knowledgeCollections" :key="collection.id" :value="String(collection.id)">
+                {{ collection.name }}
+              </option>
+            </select>
+          </template>
+        </div>
+      </div>
     </div>
     <div v-if="workspace.selectedPrompts.value.length" class="flex flex-wrap items-center gap-1.5 px-5 pt-3 animate-fade-up">
       <span class="text-[10px] text-[#a3abbb]">已带提示词</span>

@@ -26,6 +26,7 @@ from apps.api.chat.schemas import (
     ChatMetaFrame,
     ChatRedirect,
     ChatRequest,
+    ChatSourcesFrame,
     ChatStageFrame,
     ChatUsageFrame,
 )
@@ -36,6 +37,14 @@ from apps.api.gateway.metering import calculate_cost
 from apps.api.gateway.schemas import GatewayOptions, GatewayRequest, UnifiedError
 from apps.api.gateway.service import Meter
 from apps.api.ingestion.web import LinkContext, extract_link_context
+from apps.api.knowledge.collection_service import knowledge_collection_service
+from apps.api.knowledge.schemas import (
+    KnowledgeGroundingInfo,
+    KnowledgeGroundingSource,
+    KnowledgeSearchRequest,
+)
+from apps.api.knowledge.service import knowledge_service
+from apps.api.logging import get_logger
 from apps.api.workspace.schemas import WorkspaceTaskCreate
 from apps.api.workspace.service import _has_history_evidence, get_task, new_task_key
 
@@ -46,6 +55,104 @@ REVIEW_INTENTS = {
     TaskIntent.GROWTH,
 }
 HISTORY_LIMIT = 12
+GROUNDING_TRIGGERS = (
+    "根据我的资料",
+    "根据资料",
+    "结合资料",
+    "我的资料",
+    "之前聊过",
+    "我们聊过",
+    "之前说过",
+    "复盘",
+    "知识库",
+    "笔记",
+    "文件里",
+    "文档中",
+    "上传的文件",
+)
+GROUNDING_TOP_K = 3
+GROUNDING_CANDIDATE_K = 50
+GROUNDING_SNIPPET_CHARS = 600
+GROUNDING_TOTAL_CHARS = 1800
+logger = get_logger()
+
+
+def _should_use_knowledge(payload: ChatRequest) -> bool:
+    if payload.grounding_mode == "off":
+        return False
+    if payload.grounding_mode == "on":
+        return True
+    message = payload.message.casefold()
+    return any(term in message for term in GROUNDING_TRIGGERS)
+
+
+def _grounding_context(
+    items: list,
+    collection_name: str | None,
+    triggered_by: str,
+) -> tuple[str, KnowledgeGroundingInfo]:
+    label = collection_name or "默认知识库"
+    context_lines: list[str] = []
+    source_items: list[KnowledgeGroundingSource] = []
+    total = 0
+    for index, item in enumerate(items[:GROUNDING_TOP_K], start=1):
+        snippet = item.snippet[:GROUNDING_SNIPPET_CHARS]
+        remaining = GROUNDING_TOTAL_CHARS - total
+        if remaining <= 0:
+            break
+        snippet = snippet[:remaining]
+        total += len(snippet)
+        context_lines.append(f"- [{index}] {item.rel_path}（{item.file_type}）\n{snippet}")
+        source_items.append(
+            KnowledgeGroundingSource(
+                chunk_id=item.chunk_id,
+                file_id=item.file_id,
+                source_id=item.source_id,
+                rel_path=item.rel_path,
+                file_type=item.file_type,
+                snippet=item.snippet[:200],
+            )
+        )
+    context = ""
+    if context_lines:
+        context = (
+            f"【知识库依据｜{label}】\n"
+            "优先依据下面资料回答；资料不足时明确说明，不要编造。\n"
+            + "\n".join(context_lines)
+        )
+    grounding = KnowledgeGroundingInfo(
+        collection_name=label,
+        triggered_by=triggered_by,  # type: ignore[arg-type]
+        items=source_items,
+    )
+    return context, grounding
+
+
+async def _load_grounding(
+    session: AsyncSession,
+    user_id: int,
+    payload: ChatRequest,
+    credentials: dict,
+) -> tuple[str, KnowledgeGroundingInfo] | None:
+    collection, source_ids = await knowledge_collection_service.resolve_collection(
+        session, user_id, payload.knowledge_collection_id
+    )
+    if not collection or not source_ids:
+        logger.debug("knowledge_grounding_skipped", reason="no_collection_sources")
+        return None
+    request = KnowledgeSearchRequest(
+        query=payload.message,
+        top_k=GROUNDING_TOP_K,
+        candidate_k=GROUNDING_CANDIDATE_K,
+        source_ids=source_ids,
+        **credentials,
+    )
+    result = await knowledge_service.search(session, user_id, request)
+    if not result.items:
+        logger.debug("knowledge_grounding_skipped", reason="no_hits", collection_id=collection.id)
+        return None
+    triggered_by = "manual" if payload.grounding_mode == "on" else "auto"
+    return _grounding_context(result.items, collection.name, triggered_by)
 
 
 def resolve_route(message: str, has_history: bool) -> ChatRedirect | None:
@@ -160,13 +267,18 @@ async def _resolve_task(
 
 
 async def _persist_turn(
-    session: AsyncSession, task: WorkspaceTask, user_id: int, content: str
+    session: AsyncSession,
+    task: WorkspaceTask,
+    user_id: int,
+    content: str,
+    grounding: KnowledgeGroundingInfo | None = None,
 ) -> ChatMessage:
     row = ChatMessage(
         user_id=user_id,
         session_id=task.task_key,
         role="assistant",
         content=content,
+        meta_json={"grounding": grounding.model_dump(mode="json")} if grounding else None,
     )
     session.add(row)
     result = AgentResult(
@@ -195,6 +307,8 @@ async def stream_chat(
     """一次模型调用完成聊天：材料留在同一会话，逐块输出，最后整合记忆。"""
     started_at = perf_counter()
     usage_frame: ChatUsageFrame | None = None
+    grounding_context = ""
+    grounding_info: KnowledgeGroundingInfo | None = None
 
     def stage_frame(stage: str, label: str) -> ChatStageFrame:
         return ChatStageFrame(
@@ -232,6 +346,17 @@ async def stream_chat(
         await session.flush()
 
     link = await extract_link_context(WorkspaceTaskCreate(message=payload.message))
+    if _should_use_knowledge(payload):
+        yield stage_frame("knowledge", "正在查知识库")
+        try:
+            loaded = await _load_grounding(session, user_id, payload, credentials)
+            if loaded:
+                grounding_context, grounding_info = loaded
+        except Exception as exc:
+            logger.warning(
+                "knowledge_grounding_failed",
+                error_code=getattr(exc, "code", "UNKNOWN"),
+            )
     if has_history or payload.files:
         yield stage_frame("context", "正在找相关记录")
     if has_history:
@@ -249,6 +374,11 @@ async def stream_chat(
         has_evidence = True
     if material_notice:
         context_text = f"{context_text}\n\n【材料处理情况】{material_notice}".strip()
+    if grounding_context:
+        context_text = "\n\n".join(
+            part for part in [grounding_context, context_text] if part
+        )
+        has_evidence = True
     system_prompt = load_chat_system_prompt(has_evidence)
     if context_text:
         system_prompt = f"{system_prompt}\n\n{context_text}"
@@ -276,6 +406,9 @@ async def stream_chat(
         )
     )
     await session.commit()
+
+    if grounding_info:
+        yield ChatSourcesFrame(grounding=grounding_info)
 
     gateway, credential_id, model, _provider = await build_gateway_for_user(
         session, user_id, **credentials
@@ -310,7 +443,13 @@ async def stream_chat(
                 )
     except asyncio.CancelledError:
         await asyncio.shield(
-            _persist_turn(session, task, user_id, normalize_chat_reply("".join(parts)))
+            _persist_turn(
+                session,
+                task,
+                user_id,
+                normalize_chat_reply("".join(parts)),
+                grounding_info,
+            )
         )
         raise
     except UnifiedError as exc:
@@ -320,7 +459,7 @@ async def stream_chat(
 
     yield stage_frame("saving", "正在整理结果")
     content = normalize_chat_reply("".join(parts))
-    assistant = await _persist_turn(session, task, user_id, content)
+    assistant = await _persist_turn(session, task, user_id, content, grounding_info)
     if usage_frame is not None:
         yield usage_frame
     if error_frame is not None:

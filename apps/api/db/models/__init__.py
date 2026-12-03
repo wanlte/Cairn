@@ -7,6 +7,8 @@ from apps.api.db.models.extraction import ExtractionRun, Fragment
 from apps.api.db.models.ingestion import RawConversation, TurnPair
 from apps.api.db.models.knowledge import (
     KnowledgeChunk,
+    KnowledgeCollection,
+    KnowledgeCollectionSource,
     KnowledgeFile,
     KnowledgeScanJob,
     KnowledgeSource,
@@ -41,6 +43,8 @@ __all__ = [
     "ExtractionRun",
     "Fragment",
     "KnowledgeChunk",
+    "KnowledgeCollection",
+    "KnowledgeCollectionSource",
     "KnowledgeFile",
     "KnowledgeScanJob",
     "KnowledgeSource",

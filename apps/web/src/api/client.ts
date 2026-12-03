@@ -2,9 +2,11 @@ import type {
   AgentBubble,
   AgentResult,
   ApiErrorBody,
+  ChatKnowledgeGrounding,
   ChatRedirectFrame,
   ChatErrorFrame,
   ChatRequestPayload,
+  ChatSourcesFrame,
   ChatStageFrame,
   ChatStreamFrame,
   ChatUsageFrame,
@@ -225,6 +227,7 @@ export interface HistoryMessage {
   bubble_id?: string | null
   agent_state?: string | null
   result?: AgentResult | null
+  grounding?: ChatKnowledgeGrounding | null
   created_at?: string | null
 }
 
@@ -244,6 +247,7 @@ export interface ChatStreamHandlers {
   onMeta?: (sessionId: string) => void
   onStage?: (frame: ChatStageFrame) => void
   onUsage?: (frame: ChatUsageFrame) => void
+  onSources?: (frame: ChatSourcesFrame) => void
   onDelta?: (delta: string) => void
   onDone?: (messageId: number) => void
   onError?: (frame: ChatErrorFrame) => void
@@ -284,6 +288,8 @@ export const workspaceApi = {
         message: payload.message,
         model: toBackendModel(payload.model),
         session_id: payload.session_id || null,
+        grounding_mode: payload.grounding_mode || 'auto',
+        knowledge_collection_id: payload.knowledge_collection_id ?? null,
         files: (payload.files || []).map((file) => ({
           name: file.name,
           size: file.size,
@@ -310,6 +316,7 @@ export const workspaceApi = {
         if (event.type === 'meta') handlers.onMeta?.(event.session_id)
         else if (event.type === 'stage') handlers.onStage?.(event)
         else if (event.type === 'usage') handlers.onUsage?.(event)
+        else if (event.type === 'sources') handlers.onSources?.(event)
         else if (event.type === 'delta') handlers.onDelta?.(event.delta)
         else if (event.type === 'done') handlers.onDone?.(event.message_id)
         else if (event.type === 'error') handlers.onError?.(event)

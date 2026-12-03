@@ -20,6 +20,52 @@ from sqlalchemy.orm import Mapped, mapped_column
 from apps.api.db.base import Base
 
 
+class KnowledgeCollection(Base):
+    __tablename__ = "knowledge_collections"
+    __table_args__ = (
+        UniqueConstraint("user_id", "name", name="uq_knowledge_collection_user_name"),
+        Index("ix_knowledge_collections_user_default", "user_id", "is_default"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    description: Mapped[str] = mapped_column(String(512), default="", nullable=False)
+    is_default: Mapped[bool] = mapped_column(default=False, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
+class KnowledgeCollectionSource(Base):
+    __tablename__ = "knowledge_collection_sources"
+    __table_args__ = (
+        UniqueConstraint("collection_id", "source_id", name="uq_knowledge_collection_source"),
+        Index("ix_knowledge_collection_source_user", "user_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    collection_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("knowledge_collections.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    source_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("knowledge_sources.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    user_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
 class KnowledgeSource(Base):
     __tablename__ = "knowledge_sources"
     __table_args__ = (UniqueConstraint("user_id", "root_path", name="uq_knowledge_source_user_path"),)

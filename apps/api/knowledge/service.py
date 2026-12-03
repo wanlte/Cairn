@@ -398,12 +398,17 @@ class KnowledgeService:
     async def search(
         self, session: AsyncSession, user_id: int, request: KnowledgeSearchRequest
     ) -> KnowledgeSearchResponse:
+        if request.source_ids is not None and not request.source_ids:
+            return KnowledgeSearchResponse(
+                query=request.query, items=[], used_vector=False, used_bm25=False
+            )
         stmt = (
             select(
                 KnowledgeChunk.id,
                 KnowledgeChunk.content,
                 KnowledgeChunk.embedding,
                 KnowledgeFile.id,
+                KnowledgeFile.source_id,
                 KnowledgeFile.rel_path,
                 KnowledgeFile.file_type,
             )
@@ -412,6 +417,8 @@ class KnowledgeService:
         )
         if request.file_type:
             stmt = stmt.where(KnowledgeFile.file_type == request.file_type)
+        if request.source_ids is not None:
+            stmt = stmt.where(KnowledgeFile.source_id.in_(request.source_ids))
         rows = (await session.execute(stmt)).all()
         if not rows:
             return KnowledgeSearchResponse(
@@ -423,8 +430,9 @@ class KnowledgeService:
                 "content": row[1],
                 "embedding": row[2],
                 "file_id": row[3],
-                "rel_path": row[4],
-                "file_type": row[5],
+                "source_id": row[4],
+                "rel_path": row[5],
+                "file_type": row[6],
             }
             for row in rows
         }
@@ -455,6 +463,8 @@ class KnowledgeService:
             )
             if request.file_type:
                 vector_stmt = vector_stmt.where(KnowledgeFile.file_type == request.file_type)
+            if request.source_ids is not None:
+                vector_stmt = vector_stmt.where(KnowledgeFile.source_id.in_(request.source_ids))
             vector_rows = (await session.execute(vector_stmt)).all()
             vector_scores = {
                 chunk_id: max(0.0, 1.0 - float(distance))
@@ -473,6 +483,7 @@ class KnowledgeService:
             KnowledgeSearchItem(
                 chunk_id=chunk_id,
                 file_id=by_id[chunk_id]["file_id"],
+                source_id=by_id[chunk_id]["source_id"],
                 rel_path=by_id[chunk_id]["rel_path"],
                 file_type=by_id[chunk_id]["file_type"],
                 score=round(fused[chunk_id], 6),

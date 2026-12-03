@@ -27,6 +27,7 @@ from apps.api.errors import AppError
 from apps.api.gateway.factory import build_gateway_for_user
 from apps.api.gateway.langchain_adapter import GatewayChatModel
 from apps.api.gateway.metering import session_meter
+from apps.api.knowledge.schemas import KnowledgeGroundingInfo
 from apps.api.workspace.schemas import (
     WorkspaceConfirmBody,
     WorkspaceHistoryResponse,
@@ -345,16 +346,22 @@ async def build_history(
         )
     ).scalars().all()
     if chat_rows:
-        messages = [
-            WorkspaceMessageRecord(
-                id=f"chat-{row.id}",
-                role="用户" if row.role == "user" else "助手",
-                text=row.content,
-                kind="text",
-                created_at=row.created_at,
+        messages = []
+        for row in chat_rows:
+            meta = row.meta_json if isinstance(row.meta_json, dict) else {}
+            grounding = None
+            if isinstance(meta.get("grounding"), dict):
+                grounding = KnowledgeGroundingInfo.model_validate(meta["grounding"])
+            messages.append(
+                WorkspaceMessageRecord(
+                    id=f"chat-{row.id}",
+                    role="用户" if row.role == "user" else "助手",
+                    text=row.content,
+                    kind="text",
+                    grounding=grounding,
+                    created_at=row.created_at,
+                )
             )
-            for row in chat_rows
-        ]
         return WorkspaceHistoryResponse(
             task=WorkspaceTaskResponse.from_task(task),
             messages=messages,
