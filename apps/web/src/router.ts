@@ -12,7 +12,8 @@ export const router = createRouter({
   routes: [
     { path: '/login', name: 'login', component: LoginView },
     { path: '/intro', name: 'intro', component: () => import('./views/IntroView.vue') },
-    { path: '/', name: 'home', component: HomeView, meta: { requiresAuth: true } },
+    { path: '/', redirect: '/plans' },
+    { path: '/plans', name: 'plans', component: HomeView, meta: { requiresAuth: true } },
     { path: '/profile', name: 'profile', component: ProfileView, meta: { requiresAuth: true } },
     {
       path: '/profile/summary',
@@ -51,22 +52,23 @@ export const router = createRouter({
       component: ReviewReportView,
       meta: { requiresAuth: true },
     },
+    { path: '/home', redirect: '/plans' },
     { path: '/import', redirect: '/data' },
     { path: '/review', redirect: '/reports' },
-    { path: '/chat', redirect: '/' },
+    { path: '/chat', redirect: '/plans' },
     { path: '/settings', redirect: '/settings/privacy' },
   ],
 })
 
 router.beforeEach((to) => {
-  if (to.name === 'home' && !auth.isLoggedIn.value) {
+  if (to.name === 'plans' && !auth.isLoggedIn.value) {
     return { name: 'intro' }
   }
   if (to.meta.requiresAuth && !auth.isLoggedIn.value) {
     return { name: 'login' }
   }
   if (to.name === 'login' && auth.isLoggedIn.value) {
-    return { name: 'home' }
+    return { name: 'plans' }
   }
   return true
 })

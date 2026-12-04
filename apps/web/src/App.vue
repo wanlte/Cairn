@@ -17,7 +17,7 @@ const modelOpen = ref(false)
 const settingsOpen = ref(false)
 const mobileNav = ref(false)
 
-const onHome = computed(() => route.name === 'home')
+const onHome = computed(() => route.name === 'plans')
 const onData = computed(() => route.name === 'data')
 const onKnowledge = computed(() => route.name === 'knowledge')
 const onLab = computed(() => route.name === 'lab')
@@ -28,7 +28,7 @@ const modelSummary = computed(() => {
   return `${model.providerLabel} · ${mode}`
 })
 
-function go(name: 'home' | 'profile' | 'reports' | 'data' | 'knowledge' | 'lab' | 'metrics' | 'intro'): void {
+function go(name: 'plans' | 'profile' | 'reports' | 'data' | 'knowledge' | 'lab' | 'metrics' | 'intro'): void {
   mobileNav.value = false
   navigate({ name })
 }
@@ -36,7 +36,7 @@ function go(name: 'home' | 'profile' | 'reports' | 'data' | 'knowledge' | 'lab' 
 function logout(): void {
   workspace.reset()
   auth.logout()
-  navigate({ name: 'login' })
+  navigate({ name: 'plans' })
 }
 
 onMounted(() => {
@@ -55,7 +55,7 @@ onMounted(() => {
   <div v-else class="min-h-screen bg-canvas">
     <header class="fixed inset-x-0 top-0 z-40 h-[68px] border-b border-white/70 bg-white/80 backdrop-blur-xl">
       <div class="mx-auto flex h-full max-w-[1440px] items-center justify-between px-5">
-        <button type="button" class="vt-brand tactile ui-focus-ring flex items-center gap-2.5" @click="go('home')">
+        <button type="button" class="vt-brand tactile ui-focus-ring flex items-center gap-2.5" @click="go('plans')">
           <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-brand to-brand-teal text-white shadow-glow">
             <Sparkles :size="18" />
           </span>
@@ -69,9 +69,9 @@ onMounted(() => {
             type="button"
             class="tactile ui-focus-ring rounded-full px-5 py-1.5 text-[13px] font-semibold transition-all duration-200"
             :class="onHome ? 'bg-white text-brand shadow-sm' : 'text-[#7a839a] hover:text-ink'"
-            @click="go('home')"
+            @click="go('plans')"
           >
-            对话
+            第二大脑
           </button>
           <button
             type="button"

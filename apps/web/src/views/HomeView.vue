@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { AlertCircle, CheckCircle2, FileText, Info, LoaderCircle, MessagesSquare, Paperclip, Plus, Trash2 } from 'lucide-vue-next'
+import { AlertCircle, CheckCircle2, FileText, Info, LineChart, LoaderCircle, MessagesSquare, Paperclip, Plus, Sparkles, Trash2 } from 'lucide-vue-next'
 import ChatComposer from '../components/ChatComposer.vue'
 import ChatSources from '../components/knowledge/ChatSources.vue'
+import KnowledgeQuickSearch from '../components/knowledge/KnowledgeQuickSearch.vue'
 import HistorySidebar from '../components/HistorySidebar.vue'
+import PlanBoard from '../components/PlanBoard.vue'
 import ResultCard from '../components/ResultCard.vue'
 import RightInsightPanel from '../components/RightInsightPanel.vue'
 import { useViewTransition } from '../composables/useViewTransition'
@@ -14,6 +16,8 @@ import type { AgentRoleLabel, ConversationMessage, UploadFileState } from '../ty
 
 const router = useRouter()
 const { navigate } = useViewTransition()
+
+const workbenchTab = ref<'insight' | 'plans'>('insight')
 
 onMounted(() => {
   workspace.loadQuickModels()
@@ -288,8 +292,44 @@ function downloadArtifact(message: ConversationMessage): void {
       </div>
       </div>
 
-      <aside class="hidden w-[264px] shrink-0 pt-4 min-[1400px]:block">
-        <RightInsightPanel />
+      <aside class="hidden w-[320px] shrink-0 pt-4 min-[1400px]:block">
+        <div class="flex items-center gap-1 rounded-full bg-[#f1f3fa] p-1">
+          <button
+            type="button"
+            class="flex-1 rounded-full px-3 py-1.5 text-[12px] font-semibold transition-all"
+            :class="workbenchTab === 'insight' ? 'bg-white text-brand shadow-sm' : 'text-[#7a839a] hover:text-ink'"
+            @click="workbenchTab = 'insight'"
+          >
+            洞察
+          </button>
+          <button
+            type="button"
+            class="flex-1 rounded-full px-3 py-1.5 text-[12px] font-semibold transition-all flex items-center justify-center gap-1"
+            :class="workbenchTab === 'plans' ? 'bg-white text-brand shadow-sm' : 'text-[#7a839a] hover:text-ink'"
+            @click="workbenchTab = 'plans'"
+          >
+            <Sparkles :size="12" /> 第二大脑
+          </button>
+        </div>
+        <div class="mt-3 min-h-0 flex-1 overflow-y-auto pr-1" style="max-height: calc(100vh - 140px)">
+          <div v-if="workbenchTab === 'insight'" class="space-y-4">
+            <RightInsightPanel />
+            <div class="rounded-[14px] border border-[#eef0f6] bg-white/90 p-3">
+              <KnowledgeQuickSearch />
+            </div>
+          </div>
+          <template v-else>
+            <PlanBoard class="card mb-3" />
+            <div class="rounded-[14px] border border-[#eef0f6] bg-white/90 p-3">
+              <div class="flex items-center gap-1.5 text-[12px] font-semibold text-ink">
+                <LineChart :size="13" class="text-brand" /> 趋势
+              </div>
+              <p class="mt-1.5 text-[11px] leading-relaxed text-[#8b93a7]">
+                复盘趋势、行动完成率、画像漂移图在 <button class="text-brand hover:underline" @click="navigate({ name: 'metrics' })">指标页</button> 查看。
+              </p>
+            </div>
+          </template>
+        </div>
       </aside>
     </div>
   </div>

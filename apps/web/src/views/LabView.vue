@@ -256,31 +256,21 @@ onMounted(() => {
       <section class="card mt-5 animate-fade-up">
         <div class="flex items-center gap-2">
           <Users :size="17" class="text-brand" />
-          <h2 class="text-[16px] font-semibold text-ink">双人授权分析</h2>
+          <h2 class="text-[16px] font-semibold text-ink">双人授权分析 · 待开放</h2>
+          <span class="rounded-full bg-[#fef3c7] px-2 py-0.5 text-[10px] font-medium text-[#92400e]">beta</span>
         </div>
         <p class="mt-1 text-[12px] text-muted">双方都同意后，看的是冲突时怎么错位，不是合不合适。</p>
-        <div class="mt-4 flex flex-col gap-2 sm:flex-row">
-          <select v-model="pairId" class="field flex-1 text-[12px]">
-            <option :value="null">选择一段已经双方授权的关系</option>
-            <option v-for="pair in availablePairs" :key="pair.id" :value="pair.id">
-              {{ pair.note || '已授权的关系' }}
-            </option>
+        <div class="mt-4 flex flex-col gap-2 sm:flex-row opacity-50 pointer-events-none">
+          <select v-model="pairId" class="field flex-1 text-[12px]" disabled>
+            <option :value="null">功能暂未开放</option>
           </select>
-          <button type="button" class="btn small" :disabled="busy === 'pair' || !pairId" @click="analyzePair">
-            <LoaderCircle v-if="busy === 'pair'" :size="14" class="animate-spin" /> 看看错位点
+          <button type="button" class="btn small" disabled>
+            敬请期待
           </button>
         </div>
-        <p v-if="!availablePairs.length" class="mt-2 text-[11px] leading-relaxed text-[#a2958a]">
-          还没有可用的关系。在右上角头像 → 账号设置 → 授权关系里，用对方的邮箱建立关系，双方确认并都允许后就能在这里选到。
+        <p class="mt-2 text-[11px] leading-relaxed text-[#a2958a]">
+          功能暂未开放，仍可先在账号设置 → 授权关系里建立关系。
         </p>
-        <div v-if="pairResult" class="mt-4">
-          <p class="text-[13px] font-medium text-ink">{{ pairResult.summary }}</p>
-          <div v-for="(item, index) in pairResult.mismatches" :key="index" class="mt-3 rounded-[12px] border border-[#eef0f6] p-3.5">
-            <p class="text-[12px] font-semibold text-ink">{{ item.situation }}</p>
-            <p class="mt-1 text-[12px] text-[#5b6478]">你：{{ item.you }}｜对方：{{ item.them }}</p>
-            <p class="mt-1 text-[12px] text-[#0f766e]">补偿：{{ item.repair }}</p>
-          </div>
-        </div>
       </section>
 
       <section class="card mt-5 animate-fade-up">
