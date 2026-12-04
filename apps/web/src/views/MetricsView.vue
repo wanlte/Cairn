@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { LoaderCircle, RefreshCw, Stethoscope, Trophy } from 'lucide-vue-next'
+import { BarChart3, LoaderCircle, RefreshCw, Sparkles, Stethoscope, Trophy } from 'lucide-vue-next'
 import { metricsApi } from '../api/client'
 import type { MetricsOverview } from '../types'
 import { friendlyError } from '../utils/friendly'
 import MetricsDiagnostic from '../components/MetricsDiagnostic.vue'
 import MetricsValue from '../components/MetricsValue.vue'
+import KnowledgeInsightsPanel from '../components/knowledge/KnowledgeInsightsPanel.vue'
 
-type View = 'diagnostic' | 'value'
+type View = 'diagnostic' | 'value' | 'knowledge'
 
 const data = ref<MetricsOverview | null>(null)
 const view = ref<View>('diagnostic')
@@ -53,10 +54,10 @@ onMounted(load)
         </div>
       </div>
 
-      <div class="mb-5 flex gap-2 rounded-full bg-[#eef0f6] p-1">
+      <div class="mb-5 flex gap-2 overflow-x-auto rounded-full bg-[#eef0f6] p-1 scrollbar-none">
         <button
           type="button"
-          class="flex flex-1 items-center justify-center gap-2 rounded-full px-4 py-2 text-[13px] font-semibold transition"
+          class="flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-[13px] font-semibold transition"
           :class="view === 'diagnostic' ? 'bg-white text-brand shadow-sm' : 'text-muted hover:text-ink'"
           @click="view = 'diagnostic'"
         >
@@ -64,11 +65,19 @@ onMounted(load)
         </button>
         <button
           type="button"
-          class="flex flex-1 items-center justify-center gap-2 rounded-full px-4 py-2 text-[13px] font-semibold transition"
+          class="flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-[13px] font-semibold transition"
           :class="view === 'value' ? 'bg-white text-brand shadow-sm' : 'text-muted hover:text-ink'"
           @click="view = 'value'"
         >
           <Trophy :size="15" /> 对外价值
+        </button>
+        <button
+          type="button"
+          class="flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-[13px] font-semibold transition"
+          :class="view === 'knowledge' ? 'bg-white text-brand shadow-sm' : 'text-muted hover:text-ink'"
+          @click="view = 'knowledge'"
+        >
+          <BarChart3 :size="15" /> 知识洞察
         </button>
       </div>
 
@@ -79,7 +88,10 @@ onMounted(load)
         <LoaderCircle :size="16" class="animate-spin text-brand" /> 正在汇总各项指标…
       </div>
       <MetricsDiagnostic v-else-if="data && view === 'diagnostic'" :data="data" />
-      <MetricsValue v-else-if="data" :data="data" />
+      <MetricsValue v-else-if="data && view === 'value'" :data="data" />
+      <div v-else-if="view === 'knowledge'" class="card">
+        <KnowledgeInsightsPanel />
+      </div>
     </div>
   </div>
 </template>
