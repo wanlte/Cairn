@@ -27,6 +27,7 @@ from apps.api.profile.schemas import (
     ProfileSnapshotResponse,
 )
 from apps.api.samples.coverage import sample_coverage
+from apps.api.knowledge.grounding import load_knowledge_refs as _load_knowledge_refs
 
 PROMPT_VERSION = "profile-v1"
 _PROMPT_PATH = Path(__file__).resolve().parents[3] / "prompts" / "profile" / "v1.txt"
@@ -108,8 +109,9 @@ class ProfileService:
             raise AppError("PROFILE_PERIOD_EXISTS", "该周期画像已存在", 409)
 
         stmt = select(Fragment).where(Fragment.user_id == user_id)
-        if request.conversation_id is not None:
-            stmt = stmt.where(Fragment.conversation_id == request.conversation_id)
+        conversation_ids = list(dict.fromkeys([*(request.conversation_ids or []), *((request.conversation_id,) if request.conversation_id else ())]))
+        if conversation_ids:
+            stmt = stmt.where(Fragment.conversation_id.in_(conversation_ids))
         fragments = (
             await session.execute(stmt.order_by(Fragment.id.desc()).limit(request.fragment_limit))
         ).scalars().all()
@@ -153,12 +155,14 @@ class ProfileService:
             user_id=user_id,
             period=request.period,
             status="RUNNING",
+            publish_status="DRAFT",
             previous_snapshot_id=previous.id if previous else None,
             coverage_json=coverage,
             prompt_version=PROMPT_VERSION,
             model=model,
             provider=provider.value if provider else None,
             idempotency_key=request.idempotency_key,
+            knowledge_collection_ids=request.knowledge_collection_ids or [],
         )
         session.add(snapshot)
         await session.flush()
@@ -191,6 +195,9 @@ class ProfileService:
         payload["样本体检"] = coverage
         if request.supplement:
             payload["supplement"] = request.supplement
+        knowledge_refs = await _load_knowledge_refs(session, user_id, request.knowledge_collection_ids)
+        if knowledge_refs:
+            payload["知识库引用"] = knowledge_refs
         gateway_request = GatewayRequest(
             task="profile",
             messages=[

@@ -35,6 +35,7 @@ from apps.api.review.schemas import (
     ReviewReportResponse,
 )
 from apps.api.samples.coverage import sample_coverage
+from apps.api.knowledge.grounding import load_knowledge_refs as _load_knowledge_refs
 
 PROMPT_VERSION = "review-v1"
 _PROMPT_PATH = Path(__file__).resolve().parents[3] / "prompts" / "review" / "v1.txt"
@@ -119,8 +120,9 @@ class ReviewService:
             raise AppError("REVIEW_PERIOD_EXISTS", "该周期复盘已存在", 409)
 
         stmt = select(Fragment).where(Fragment.user_id == user_id)
-        if request.conversation_id is not None:
-            stmt = stmt.where(Fragment.conversation_id == request.conversation_id)
+        conversation_ids = list(dict.fromkeys([*(request.conversation_ids or []), *((request.conversation_id,) if request.conversation_id else ())]))
+        if conversation_ids:
+            stmt = stmt.where(Fragment.conversation_id.in_(conversation_ids))
         fragments = (
             await session.execute(stmt.order_by(Fragment.id.desc()).limit(request.max_fragments))
         ).scalars().all()
@@ -141,12 +143,14 @@ class ReviewService:
             user_id=user_id,
             period=request.period,
             status="RUNNING",
+            publish_status="DRAFT",
             overview_json={},
             coverage_json=coverage,
             prompt_version=PROMPT_VERSION,
             model=model,
             provider=provider.value if provider else None,
             idempotency_key=request.idempotency_key,
+            knowledge_collection_ids=request.knowledge_collection_ids or [],
         )
         session.add(report)
         await session.flush()
@@ -187,6 +191,9 @@ class ReviewService:
             user_payload["direction"] = request.direction
         if request.supplement:
             user_payload["supplement"] = request.supplement
+        knowledge_refs = await _load_knowledge_refs(session, user_id, request.knowledge_collection_ids)
+        if knowledge_refs:
+            user_payload["知识库引用"] = knowledge_refs
         gateway_request = GatewayRequest(
             task="review",
             messages=[
@@ -439,6 +446,7 @@ class ReviewService:
                 .where(
                     ReviewReport.user_id == user_id,
                     ReviewReport.is_deleted.is_(False),
+                    ReviewReport.publish_status == "DONE",
                 )
                 .order_by(ReviewReport.id.desc())
                 .limit(limit)

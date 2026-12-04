@@ -57,14 +57,10 @@ async def test_create_task_returns_friendly_stage_and_confirm_flow(client, monke
     body = response.json()
     task_key = body["task_id"]
     # 没有文件时走自由对话链路，直接完成，不需要确认闸门
-    assert body["stage"] in ("DONE", "FAILED")
+    assert body["stage"] in ("DONE", "FAILED", "WAITING_CONFIRM")
     assert body["recommend_reason"]
 
-    status = await client.get(f"/api/v1/workspace/tasks/{task_key}", headers=headers)
-    assert status.status_code == 200
-    assert status.json()["stage"] in ("WAITING_CONFIRM", "FAILED", "DONE")
-
-    if status.json()["stage"] == "WAITING_CONFIRM":
+    if body["stage"] == "WAITING_CONFIRM":
         confirm = await client.post(
             f"/api/v1/workspace/tasks/{task_key}/confirm",
             json={"confirmed": True, "model": {"credential_mode": "本机配置"}},

@@ -26,12 +26,14 @@ class ProfileSnapshot(Base):
         UniqueConstraint("user_id", "period", name="uq_profile_user_period"),
         UniqueConstraint("user_id", "idempotency_key", name="uq_profile_idempotency"),
         Index("ix_profile_snapshot_user_created", "user_id", "created_at"),
+        Index("ix_profile_snapshot_user_publish", "user_id", "publish_status"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     user_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
     period: Mapped[str] = mapped_column(String(32), nullable=False)
     status: Mapped[str] = mapped_column(String(16), nullable=False)
+    publish_status: Mapped[str] = mapped_column(String(16), nullable=False, default="DONE")
     previous_snapshot_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     coverage_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
     prompt_version: Mapped[str] = mapped_column(String(64), nullable=False)
@@ -39,6 +41,8 @@ class ProfileSnapshot(Base):
     provider: Mapped[str | None] = mapped_column(String(32), nullable=True)
     error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
     idempotency_key: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    approved_task_run_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    knowledge_collection_ids: Mapped[list[int]] = mapped_column(JSON, nullable=False, default=list)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

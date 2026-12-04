@@ -152,6 +152,8 @@ PROFILE_JSON_SCHEMA: dict[str, Any] = {
 class ProfileGenerateRequest(CredentialSelection):
     period: str = Field(min_length=1, max_length=32)
     conversation_id: int | None = None
+    conversation_ids: list[int] = Field(default_factory=list)
+    knowledge_collection_ids: list[int] = Field(default_factory=list)
     fragment_limit: int = Field(default=200, ge=1, le=1000)
     idempotency_key: str | None = None
     supplement: str | None = Field(default=None, max_length=2000)

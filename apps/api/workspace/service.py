@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import secrets
 from datetime import UTC, datetime
 
@@ -21,7 +22,10 @@ from apps.api.agents.state import (
     WorkspaceState,
 )
 from apps.api.agents.tools import AgentToolContext
+from apps.api.db.base import SessionLocal
 from apps.api.db.models.chat import ChatMessage
+from apps.api.db.models.profile import ProfileSnapshot
+from apps.api.db.models.review import ReviewReport
 from apps.api.db.models.workspace import WorkspaceTask, WorkspaceTaskEvent
 from apps.api.errors import AppError
 from apps.api.gateway.factory import build_gateway_for_user
@@ -119,47 +123,45 @@ async def _has_history_evidence(session: AsyncSession, user_id: int) -> bool:
     return bool(count)
 
 
+async def _next_seq(session: AsyncSession, task_id: int) -> int:
+    from sqlalchemy import func
 
-async def _persist_events(session: AsyncSession, task: WorkspaceTask, events: list[dict]) -> None:
-    for offset, event_data in enumerate(events, start=1):
-        from apps.api.agents.state import AgentEvent
-
-        await append_event(
-            session,
-            task.id,
-            AgentEvent.model_validate(event_data),
-            seq=task.id * 10000 + offset,
+    current = (
+        await session.execute(
+            select(func.max(WorkspaceTaskEvent.seq)).where(WorkspaceTaskEvent.task_id == task_id)
         )
+    ).scalar()
+    return (current or 0) + 1
 
 
-async def create_task(
-    session: AsyncSession, user_id: int, payload: WorkspaceTaskCreate
-) -> WorkspaceTask:
-    from apps.api.ingestion.web import extract_link_context
+async def _persist_event(session: AsyncSession, task_id: int, event_data: dict) -> None:
+    from apps.api.agents.state import AgentEvent
 
-    link_context = await extract_link_context(payload)
-    has_history = await _has_history_evidence(session, user_id)
-    fallback = fallback_intent(
-        payload.message,
-        [file.name for file in payload.files],
-        payload.direction,
-        payload.custom_direction or "",
-        has_history,
+    await append_event(
+        session,
+        task_id,
+        AgentEvent.model_validate(event_data),
+        seq=await _next_seq(session, task_id),
     )
-    task = WorkspaceTask(
-        task_key=new_task_key(),
-        user_id=user_id,
-        status="RUNNING",
-        intent=fallback.intent.value,
-        direction=payload.direction,
-        recommend_reason=fallback.reason,
-        user_message=payload.message or None,
-    )
-    session.add(task)
     await session.flush()
 
+
+async def _run_task_graph(session: AsyncSession, task_id: int, payload: WorkspaceTaskCreate, user_id: int) -> None:
+    """在同一个 AsyncSession 里跑 graph，避免 asyncpg 事件循环不匹配。"""
+    from apps.api.ingestion.web import extract_link_context
+
+    task = await session.get(WorkspaceTask, task_id)
+    if task is None:
+        return
+
     try:
+        task.started_at = datetime.now(UTC)
+        await session.flush()
+
+        link_context = await extract_link_context(payload)
+        has_history = await _has_history_evidence(session, user_id)
         tool_ctx = await _build_tool_ctx(session, user_id, payload.model)
+
         decision = await classify_intent(
             tool_ctx,
             message=payload.message,
@@ -190,6 +192,8 @@ async def create_task(
         intent_key = decision.intent.value
         task.intent = intent_key
         task.recommend_reason = decision.reason
+        await session.flush()
+
         graph = build_workspace_graph(tool_ctx)
         state = _initial_state(
             task,
@@ -201,7 +205,10 @@ async def create_task(
         )
         final = await graph.ainvoke(state)
 
-        await _persist_events(session, task, final.get("events", []))
+        # 逐条 flush 事件，让前端能实时订阅
+        for event_data in final.get("events", []):
+            await _persist_event(session, task.id, event_data)
+
         raw_context = final["context"]
         context: ContextBundle = (
             raw_context
@@ -218,16 +225,85 @@ async def create_task(
         )
         task.result_json = result.model_dump()
         task.finished_at = datetime.now(UTC)
-        await session.flush()
-    except Exception as exc:  # noqa: BLE001 - 失败要落库为友好状态
-        task.status = "FAILED"
-        task.error_code = type(exc).__name__
-        await append_event(
+
+        # graph 结束事件
+        await _persist_event(
             session,
             task.id,
-            AgentEvent(state="完成", message="这一步没能完成，换个方式再试试", stage="FAILED"),
-            seq=await _next_seq(session, task.id),
+            AgentEvent(
+                role=None,
+                state="完成",
+                message="处理完成，等你确认下一步",
+                stage=final_stage,
+                result={"result": result.model_dump()},
+            ).model_dump(mode="json"),
         )
+        await session.commit()
+    except Exception as exc:  # noqa: BLE001
+        task.status = "FAILED"
+        task.error_code = type(exc).__name__
+        task.error_message = str(exc)[:500]
+        try:
+            await _persist_event(
+                session,
+                task.id,
+                AgentEvent(
+                    state="完成",
+                    message="这一步没能完成，换个方式再试试",
+                    stage="FAILED",
+                ).model_dump(mode="json"),
+            )
+            await session.commit()
+        except Exception:
+            await session.rollback()
+
+
+async def create_task(
+    session: AsyncSession, user_id: int, payload: WorkspaceTaskCreate
+) -> WorkspaceTask:
+    """创建任务并立即返回；graph 执行放到后台协程。"""
+    from apps.api.ingestion.web import extract_link_context
+
+    link_context = await extract_link_context(payload)
+    has_history = await _has_history_evidence(session, user_id)
+    fallback = fallback_intent(
+        payload.message,
+        [file.name for file in payload.files],
+        payload.direction,
+        payload.custom_direction or "",
+        has_history,
+    )
+    task = WorkspaceTask(
+        task_key=new_task_key(),
+        user_id=user_id,
+        status="RUNNING",
+        intent=fallback.intent.value,
+        direction=payload.direction,
+        recommend_reason=fallback.reason,
+        user_message=payload.message or None,
+    )
+    session.add(task)
+    await session.flush()
+
+    # 第一条 RUNNING 事件
+    await append_event(
+        session,
+        task.id,
+        AgentEvent(
+            role=None,
+            state="进行中",
+            message="开始处理…",
+            stage="RUNNING",
+        ),
+        seq=await _next_seq(session, task.id),
+    )
+    await session.flush()
+
+    # 执行 graph；共用当前 session 避免 asyncpg 事件循环不匹配
+    await _run_task_graph(session, task.id, payload, user_id)
+
+    # 从数据库重新加载最终状态
+    task = await session.get(WorkspaceTask, task.id)
     return task
 
 
@@ -421,15 +497,52 @@ async def build_history(
     )
 
 
+async def _resolve_link_context(payload: WorkspaceTaskCreate) -> tuple[list[str], str]:
+    """提取链接正文：从 payload.files 或 payload.message 里找 URL。"""
+    from apps.api.ingestion.web import extract_link_context
+
+    result = await extract_link_context(payload)
+    return result.notices, result.combined
+
+
 async def confirm_task(
     session: AsyncSession, user_id: int, task_key: str, body: WorkspaceConfirmBody
 ) -> WorkspaceTask:
-    """人工闸门恢复：确认采纳已生成的结果，或放弃本次结果。"""
+    """人工闸门：确认采纳时把草稿报告/画像切到 DONE；放弃就标记 REJECTED。"""
     task = await get_task(session, user_id, task_key)
     if task.status not in ("WAITING_CONFIRM",):
         raise AppError("TASK_NOT_CONFIRMABLE", "这次处理暂时不需要确认", 409)
 
     message = "已经按你的确认保存好了" if body.confirmed else "好的，这次就先不采纳"
+
+    # 关联本次任务的报告 / 画像
+    from apps.api.db.models.profile import ProfileSnapshot
+    from apps.api.db.models.review import ReviewReport
+
+    updated_publish = "DONE" if body.confirmed else "REJECTED"
+
+    review_stmt = select(ReviewReport).where(
+        ReviewReport.user_id == user_id,
+        ReviewReport.period.like(f"ws-{task.task_key[:12]}%"),
+        ReviewReport.publish_status == "DRAFT",
+    )
+    reviews = (await session.execute(review_stmt)).scalars().all()
+    for report in reviews:
+        report.publish_status = updated_publish
+        if body.confirmed:
+            report.approved_task_run_id = task.task_run_id
+
+    snapshot_stmt = select(ProfileSnapshot).where(
+        ProfileSnapshot.user_id == user_id,
+        ProfileSnapshot.period == f"ws-{task.task_key[:12]}",
+        ProfileSnapshot.publish_status == "DRAFT",
+    )
+    snapshots = (await session.execute(snapshot_stmt)).scalars().all()
+    for snapshot in snapshots:
+        snapshot.publish_status = updated_publish
+        if body.confirmed:
+            snapshot.approved_task_run_id = task.task_run_id
+
     await append_event(
         session,
         task.id,
@@ -445,16 +558,3 @@ async def confirm_task(
     task.finished_at = datetime.now(UTC)
     await session.commit()
     return task
-
-
-async def _next_seq(session: AsyncSession, task_id: int) -> int:
-    from sqlalchemy import func
-
-    from apps.api.db.models.workspace import WorkspaceTaskEvent
-
-    current = (
-        await session.execute(
-            select(func.max(WorkspaceTaskEvent.seq)).where(WorkspaceTaskEvent.task_id == task_id)
-        )
-    ).scalar()
-    return (current or 0) + 1

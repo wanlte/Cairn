@@ -113,7 +113,9 @@ async def generate_review(
         )
     request = ReviewCreateRequest(
         period=period,
-        conversation_id=context.conversation_ids[0] if context.conversation_ids else None,
+        conversation_ids=list(context.conversation_ids or []),
+        conversation_id=(context.conversation_ids[0] if context.conversation_ids else None),
+        knowledge_collection_ids=list(getattr(context, "knowledge_collection_ids", []) or []),
         direction=context.intent.value,
         supplement=context.supplement or None,
         **_creds(ctx),
@@ -167,7 +169,9 @@ async def generate_profile(ctx: AgentToolContext, context: ContextBundle, period
         return ToolResult(ok=False, message="还没有可用于画像的内容")
     request = ProfileGenerateRequest(
         period=period,
-        conversation_id=context.conversation_ids[0] if context.conversation_ids else None,
+        conversation_ids=list(context.conversation_ids or []),
+        conversation_id=(context.conversation_ids[0] if context.conversation_ids else None),
+        knowledge_collection_ids=list(getattr(context, "knowledge_collection_ids", []) or []),
         supplement=context.supplement or None,
         **_creds(ctx),
     )

@@ -259,6 +259,8 @@ REVIEW_JSON_SCHEMA: dict[str, Any] = {
 class ReviewCreateRequest(CredentialSelection):
     period: str = Field(min_length=1, max_length=32)
     conversation_id: int | None = None
+    conversation_ids: list[int] = Field(default_factory=list)
+    knowledge_collection_ids: list[int] = Field(default_factory=list)
     max_fragments: int = Field(default=200, ge=1, le=1000)
     idempotency_key: str | None = None
     direction: str | None = Field(default=None, max_length=32)

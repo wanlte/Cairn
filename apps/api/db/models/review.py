@@ -28,6 +28,7 @@ class ReviewReport(Base):
         UniqueConstraint("user_id", "period", name="uq_review_user_period"),
         Index("ix_review_report_user_created", "user_id", "created_at"),
         Index("ix_review_report_user_deleted", "user_id", "is_deleted"),
+        Index("ix_review_report_user_publish", "user_id", "publish_status"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
@@ -35,6 +36,7 @@ class ReviewReport(Base):
     is_deleted: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     period: Mapped[str] = mapped_column(String(32), nullable=False)
     status: Mapped[str] = mapped_column(String(16), nullable=False)
+    publish_status: Mapped[str] = mapped_column(String(16), nullable=False, default="DONE")
     overview_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
     coverage_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
     prompt_version: Mapped[str] = mapped_column(String(64), nullable=False)
@@ -42,6 +44,8 @@ class ReviewReport(Base):
     provider: Mapped[str | None] = mapped_column(String(32), nullable=True)
     error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
     idempotency_key: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    approved_task_run_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    knowledge_collection_ids: Mapped[list[int]] = mapped_column(JSON, nullable=False, default=list)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
